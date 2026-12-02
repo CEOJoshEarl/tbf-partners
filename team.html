@@ -80,6 +80,8 @@
   .auth .tag { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); }
   .auth .btn { min-height: 46px; } .auth .sub a, .auth .sub .link { color: var(--brand); }
   .stat small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .mail { margin: 10px 0 4px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow-x: auto; } .mail .sms { margin: 0 0 6px; padding: 10px 14px; border-radius: 14px; background: var(--soft); max-width: 420px; white-space: pre-wrap; }
+  .card h3 { margin: 18px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; } .tabs a { padding: 7px 12px; border-radius: 99px; border: 1px solid #CDD4E0; background: #fff; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: none; } .tabs a.on { background: var(--navy); border-color: var(--navy); color: #fff; }
   .filters label.lbl { display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-weight: 600; color: var(--muted); } .filters label.lbl input, .filters label.lbl select { min-width: 0; flex: none; color: var(--ink); font-weight: 400; font-size: 15px; }
   .funnel { display: flex; flex-direction: column; gap: 8px; } .funnel div { display: grid; grid-template-columns: 150px minmax(0, 1fr) 70px; gap: 10px; align-items: center; font-size: 14px; } .funnel i { display: block; height: 10px; border-radius: 99px; background: var(--brand); min-width: 2px; } .funnel b { text-align: right; color: var(--ink); }
@@ -309,7 +311,7 @@
     return names.length ? names : PRODUCTS.map(function (p) { return p.name; });
   }
   function owedOn(d) { return (+d.commission || 0) - (+d.commission_paid || 0) + (+d.override_amt || 0) - (+d.override_paid || 0); }
-  function activeAffiliates() { return S.partners.filter(function (p) { return !p.removed_at && p.role !== 'team'; }); }
+  function activeAffiliates() { return S.partners.filter(function (p) { return !p.removed_at && p.role !== 'team' && !p.is_test; }); }
   /* One row per fee payment. The partner's share is split across payments in proportion to each payment. */
   function feeRows() {
     return S.pays.map(function (p) {
@@ -352,9 +354,9 @@
 
   function adminPage(tab) {
     tab = tab || 'overview';
-    var tabs = [['overview', 'Overview'], ['income', 'Income tracker'], ['products', 'Products'], ['board', 'Leaderboard & prize']];
-    var body = tab === 'income' ? adminIncome() : tab === 'products' ? adminProducts() : tab === 'board' ? adminBoard() : adminOverview();
-    return '<div class="head"><div><h1>Admin</h1><p class="sub">The affiliate program: numbers, income, products and the monthly leaderboard.</p></div></div>'
+    var tabs = [['overview', 'Overview'], ['income', 'Income tracker'], ['products', 'Products'], ['board', 'Leaderboard & prize'], ['marketing', 'Marketing']];
+    var body = tab === 'income' ? adminIncome() : tab === 'products' ? adminProducts() : tab === 'board' ? adminBoard() : tab === 'marketing' ? adminMarketing() : adminOverview();
+    return '<div class="head"><div><h1>Admin</h1><p class="sub">The affiliate program: numbers, income, products, the monthly leaderboard and marketing.</p></div></div>'
       + '<nav class="tabs" aria-label="Admin sections">' + tabs.map(function (t) { return '<a href="#admin/' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join('') + '</nav>' + body;
   }
 
@@ -514,6 +516,71 @@
     return board + '<div class="cols">' + settings + hist + '</div>';
   }
 
+  /* ---------- Marketing: the hourly email and text engine (edge function "marketing") ---------- */
+  var M = { status: null, preview: null, plan: null, log: null, recruits: null, busy: '', open: '' };
+  function mktApi(body) {
+    return sb.auth.getSession().then(function (s) {
+      return fetch(SB_URL + '/functions/v1/marketing', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + s.data.session.access_token }, body: JSON.stringify(body) });
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'That did not work.'); return j; }); });
+  }
+  function mktLoad(force) {
+    if (M.loading && !force) return; M.loading = true;
+    Promise.all([
+      mktApi({ action: 'status' }).catch(function () { return null; }),
+      M.preview ? Promise.resolve({ messages: M.preview }) : mktApi({ action: 'preview' }).catch(function () { return { messages: [] }; }),
+      sb.from('mkt_log').select('*').neq('audience', 'test').order('created_at', { ascending: false }).limit(60),
+      sb.from('mkt_recruits').select('*').order('enrolled_at', { ascending: false })
+    ]).then(function (x) {
+      M.status = x[0]; M.preview = x[1].messages || []; M.log = x[2].data || []; M.recruits = x[3].data || [];
+      if (route().page === 'admin' && route().id === 'marketing') render();
+    }).then(function () { M.loading = false; }, function () { M.loading = false; });
+  }
+  var AUD = { affiliate: 'Affiliates', 'recruit-funded-client': 'Recruits: past funded clients', 'recruit-professional': 'Recruits: professionals', 'recruit-general': 'Recruits: everyone else' };
+  var STEP = {}; function stepLabel(step) {
+    if (!M.preview) return step;
+    if (!STEP._n) M.preview.forEach(function (m) { STEP[m.key] = m.label; STEP._n = 1; });
+    var k = String(step).replace(/^(payout)-.*/, '$1').replace(/^(month|mid|wb30|wb45|wb60)-.*/, '$1');
+    return STEP[k] || step;
+  }
+  function stamp(t) { return t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+  function adminMarketing() {
+    if (!M.status && !M.loading) mktLoad();
+    var mode = S.settings.mkt_mode || 'off', test = S.settings.mkt_test_contact || '', st = M.status;
+    var modes = [['off', 'Off', 'Nothing syncs or sends.'], ['sync', 'Sync only', 'Updates tags, stage, points and rank on each affiliate\'s GHL contact, and picks up tagged recruits. Sends nothing.'], ['live', 'Live', 'Syncs, and sends what is due: Monday to Saturday, 10am to 6pm Eastern, at most one message a day per person (milestones can add one).']];
+    var tokenLine = !st ? '<span class="pill mute">Checking…</span>' : st.token ? '<span class="pill good">GHL connected</span>' : '<span class="pill bad">GHL token not added yet</span>';
+    var setup = '<section class="card"><div class="head"><h2>Marketing</h2>' + tokenLine + '</div>'
+      + '<p class="sub">Every hour the portal checks each affiliate and tagged recruit and sends the next message that is due, from your GHL account, so replies land in GHL Conversations. Anyone on Do Not Disturb in GHL is skipped. Texts only go to affiliates who agreed to texts when they signed up, and to recruits who are not on DND.</p>'
+      + '<form class="fields" id="f-mkt"><div class="field full"><label>Mode</label>' + modes.map(function (m) { return '<label class="tick"><input type="radio" name="mode" value="' + m[0] + '"' + (mode === m[0] ? ' checked' : '') + '><span><b>' + m[1] + '.</b> ' + m[2] + '</span></label>'; }).join('') + '</div>'
+      + '<div class="field full"><label for="mk-test">Test contact (GHL contact ID)</label><input id="mk-test" name="test" maxlength="40" value="' + esc(test) + '" placeholder="The contact that receives test sends"><small class="sub">Open the contact in GHL; the ID is the last part of the page address.</small></div>'
+      + '<div class="field"><button class="btn primary">Save</button></div></form></section>';
+    var aff = activeAffiliates().filter(function (p) { return p.role === 'partner'; });
+    var people = '<section class="card"><h2>Affiliates</h2><p class="sub">Untick anyone who asked to stop, or who shouldn\'t get program emails and texts.</p>'
+      + (aff.length ? aff.map(function (p) { return '<label class="tick q"><span><b>' + esc((p.first + ' ' + p.last).trim() || p.email) + '</b><small>' + esc(p.code) + (p.sms_ok ? ' · emails and texts' : ' · emails only') + '</small></span><input type="checkbox" data-a="mkt-on" data-id="' + esc(p.id) + '"' + (p.mkt_off ? '' : ' checked') + ' aria-label="Gets marketing"></label>'; }).join('') : '<p class="empty">No affiliates yet.</p>') + '</section>';
+    var recs = M.recruits || [], live = recs.filter(function (r) { return !r.stopped_at; });
+    var seg = function (k) { return live.filter(function (r) { return r.segment === k; }).length; };
+    var recruits = '<section class="card"><h2>Recruits</h2><p class="sub">Contacts tagged <b>recruit-funded-client</b>, <b>recruit-professional</b> or <b>recruit-general</b> in GHL get a 2-week invitation series (5 emails, 2 texts). Tag someone <b>recruit-stop</b> to end it. It also ends when they sign up as an affiliate.</p>'
+      + (!M.recruits ? '<p class="empty">Loading…</p>' : '<div class="stats"><div class="stat"><span>Past funded clients</span><b>' + seg('funded-client') + '</b></div><div class="stat"><span>Professionals</span><b>' + seg('professional') + '</b></div><div class="stat"><span>Everyone else</span><b>' + seg('general') + '</b></div><div class="stat"><span>Finished or stopped</span><b>' + (recs.length - live.length) + '</b></div></div>')
+      + '</section>';
+    var plan = '<section class="card"><div class="head"><h2>What sends next</h2><button class="btn sm" data-a="mkt-plan"' + (M.busy ? ' disabled' : '') + '>' + (M.busy === 'plan' ? 'Checking…' : 'Check now') + '</button></div>'
+      + (!M.plan ? '<p class="sub">Shows who is due which message right now, without sending anything.</p>' : !M.plan.plan.length ? '<p class="empty">Nothing is due right now.</p>'
+        : M.plan.plan.map(function (p) { return '<div class="q"><span><b>' + esc(p.who) + '</b><small>' + esc(p.audience === 'affiliate' ? 'Affiliate' : 'Recruit') + ' · ' + esc(stepLabel(p.step)) + '</small></span><span class="pill' + (p.channel === 'sms' ? ' warn' : '') + '">' + (p.channel === 'sms' ? 'Text' : 'Email') + '</span></div>'; }).join('')
+          + (mode !== 'live' ? '<p class="sub">Marketing is not live, so none of these will send.</p>' : M.plan.inWindow ? '' : '<p class="sub">Outside sending hours. These go out from 10am Eastern, Monday to Saturday.</p>'))
+      + '</section>';
+    var groups = {}; (M.preview || []).forEach(function (m) { (groups[m.audience] = groups[m.audience] || []).push(m); });
+    var msgs = '<section class="card"><div class="head"><h2>Messages</h2><button class="btn sm" data-a="mkt-test-all"' + (M.busy || !st || !st.token || !test ? ' disabled' : '') + '>' + (M.busy === 'all' ? 'Sending…' : 'Send all as tests') + '</button></div>'
+      + '<p class="sub">Shown with sample details. Test sends go to the test contact with [TEST] in front' + (!test ? '. Add a test contact above first.' : '.') + '</p>'
+      + (!M.preview ? '<p class="empty">Loading…</p>' : Object.keys(groups).map(function (g) {
+        return '<h3>' + esc(AUD[g] || g) + '</h3>' + groups[g].map(function (m) { var id = g + ':' + m.key, on = M.open === id;
+          return '<div class="q" style="flex-wrap:wrap"><button class="link" data-a="mkt-open" data-k="' + esc(id) + '" style="text-align:left;flex:1;text-decoration:none"><b>' + esc(m.label) + '</b><small>' + esc(m.when) + (m.subject ? ' · “' + esc(m.subject) + '”' : '') + '</small></button><span class="pill' + (m.channel === 'sms' ? ' warn' : '') + '">' + (m.channel === 'sms' ? 'Text' : 'Email') + '</span>'
+            + (on ? '<div class="mail" style="flex-basis:100%">' + (m.channel === 'sms' ? '<p class="sms">' + esc(m.body) + '</p><small class="sub">' + m.body.length + ' characters</small>' : m.body) + '<div><button class="btn sm" data-a="mkt-test-one" data-k="' + esc(id) + '"' + (M.busy || !st || !st.token || !test ? ' disabled' : '') + '>Send this as a test</button></div></div>' : '') + '</div>'; }).join('');
+      }).join(''))
+      + '</section>';
+    var log = '<section class="card"><h2>Recently sent</h2>' + (!M.log ? '<p class="empty">Loading…</p>' : !M.log.length ? '<p class="empty">Nothing sent yet.</p>'
+      : '<div style="overflow-x:auto"><table><thead><tr><th>When</th><th>To</th><th>Message</th><th>Result</th></tr></thead><tbody>' + M.log.map(function (l) { return '<tr><td>' + esc(stamp(l.created_at)) + '</td><td>' + esc(l.email) + '</td><td>' + esc(stepLabel(l.step)) + ' <small>' + (l.channel === 'sms' ? 'text' : 'email') + '</small></td><td>' + (l.status === 'sent' ? '<span class="pill good">Sent</span>' : l.status === 'failed' ? '<span class="pill bad" title="' + esc(l.detail || '') + '">Failed</span>' : '<span class="pill mute" title="' + esc(l.detail || '') + '">Skipped</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>')
+      + '</section>';
+    return setup + '<div class="cols">' + plan + recruits + '</div>' + msgs + '<div class="cols">' + people + log + '</div>';
+  }
+
   /* ---------- Forms ---------- */
   function openPartner() {
     modal.innerHTML = '<form class="dlg" id="f-partner"><div class="head"><h2>Add partner</h2><button type="button" class="btn sm" data-a="close">Close</button></div><div class="fields">'
@@ -584,6 +651,10 @@
     else if (f.id === 'f-app') { back(); saveApp(f); }
     else if (f.id === 'f-product') { back(); saveProduct(f); }
     else if (f.id === 'f-prize') { var mn = Math.max(1, Math.round(+f.min.value) || 10), now = new Date().toISOString(); sb.from('program_settings').upsert([{ key: 'prize_text', value: f.prize.value.trim(), updated_at: now }, { key: 'prize_min_affiliates', value: String(mn), updated_at: now }]).then(function (r) { back(); if (r.error) toast('That did not save.'); else { toast('Prize saved'); refresh(); } }); }
+    else if (f.id === 'f-mkt') { var md = (f.querySelector('input[name=mode]:checked') || {}).value || 'off', tc = f.test.value.trim(), nw = new Date().toISOString();
+      if (tc && !/^[A-Za-z0-9]{10,40}$/.test(tc)) { back(); return toast('That contact ID doesn\'t look right.'); }
+      if (md === 'live' && S.settings.mkt_mode !== 'live' && !window.confirm('Go live? Affiliates and tagged recruits will start getting emails and texts on the next hourly run.')) { back(); return; }
+      sb.from('program_settings').upsert([{ key: 'mkt_mode', value: md, updated_at: nw }, { key: 'mkt_test_contact', value: tc, updated_at: nw }]).then(function (r) { back(); if (r.error) toast('That did not save.'); else { toast(md === 'live' ? 'Marketing is live' : md === 'sync' ? 'Sync only: nothing will send' : 'Marketing is off'); refresh(); } }); }
     else if (f.id === 'f-client') { submitLead('deal', '', { first: f.first.value.trim(), last: f.last.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), company: f.company.value.trim(), product: f.product.value }).then(function (j) { modal.close(); toast('Client added'); return load().then(function () { location.hash = '#deal/' + j.deal.id; render(); }); }).catch(function (x) { back(); aerr(x.message); }); }
     else if (f.id === 'f-partner') { sb.auth.getSession().then(function (s) { return submitLead('team_partner', f.ref.value, { first: f.first.value.trim(), last: f.last.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), company: f.company.value.trim(), title: f.title.value.trim(), send: f.send.checked }, s.data.session.access_token); }).then(function (j) { modal.close(); toast(j.sent === false ? 'Partner added as ' + j.code + ', but the package did not send.' : 'Partner added as ' + j.code); return refresh(); }).catch(function (x) { back(); aerr(x.message); }); }
     else if (f.id === 'f-reply') sb.rpc('team_send_message', { p_deal: d.id, p_text: f.text.value.trim() }).then(function (r) { back(); if (r.error) toast('That did not send.'); else { toast('Reply sent. The client was emailed.'); refresh(); } });
@@ -615,6 +686,15 @@
     else if (a === 'set-winner') { if (!window.confirm('Record ' + partnerName(t.getAttribute('data-code')) + ' as the ' + monthLabel(A.month) + ' winner?')) return; sb.from('program_winners').insert({ month: A.month, partner_code: t.getAttribute('data-code'), prize: S.settings.prize_text || null }).then(function (r) { if (r.error) toast('That did not save.'); else { toast('Winner recorded'); refresh(); } }); }
     else if (a === 'del-winner') { if (!window.confirm('Remove the winner for ' + monthLabel(t.getAttribute('data-m')) + '?')) return; sb.from('program_winners').delete().eq('month', t.getAttribute('data-m')).then(function (r) { if (r.error) toast('That did not save.'); else refresh(); }); }
     else if (a === 'add-partner') openPartner();
+    else if (a === 'mkt-open') { M.open = M.open === t.getAttribute('data-k') ? '' : t.getAttribute('data-k'); render(); }
+    else if (a === 'mkt-plan') { M.busy = 'plan'; render(); mktApi({ action: 'plan' }).then(function (j) { M.plan = j; }, function (x) { toast(x.message); }).then(function () { M.busy = ''; render(); }); }
+    else if (a === 'mkt-test-all' || a === 'mkt-test-one') {
+      var one = a === 'mkt-test-one' ? t.getAttribute('data-k') : '';
+      if (!one && !window.confirm('Send every message to the test contact? That is about 30 emails and texts.')) return;
+      M.busy = one ? 'one' : 'all'; render();
+      mktApi({ action: 'send_tests', key: one }).then(function (j) { toast(j.errors && j.errors.length ? j.sent + ' sent, ' + j.errors.length + ' failed: ' + j.errors[0] : (j.sent === 1 ? 'Test sent' : j.sent + ' tests sent')); }, function (x) { toast(x.message); }).then(function () { M.busy = ''; render(); });
+    }
+    else if (a === 'mkt-on') sb.from('partners').update({ mkt_off: !t.checked }).eq('id', t.getAttribute('data-id')).then(function (r) { if (r.error) toast('That did not save.'); else { toast(t.checked ? 'They will get program emails and texts' : 'No more program emails or texts for them'); refresh(); } });
     else if (a === 'hv') sb.from('partners').update({ high_volume: t.checked }).eq('id', t.getAttribute('data-id')).then(function (r) { if (r.error) toast('That did not save.'); else { toast(t.checked ? 'Now on the high-volume rate (50% on most products) for fees collected from here on' : 'Now on the standard rate (30% on most products) for fees collected from here on'); refresh(); } });
     else if (a === 'resend-client' || a === 'resend-partner') {
       var who = a === 'resend-client' ? 'client' : 'partner', rid = who === 'client' ? d.id : t.getAttribute('data-id');

@@ -79,6 +79,13 @@
   .auth { background: #fff; border-radius: 16px; padding: 28px; width: min(420px, 100%); display: flex; flex-direction: column; gap: 14px; }
   .auth .tag { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); }
   .auth .btn { min-height: 46px; } .auth .sub a, .auth .sub .link { color: var(--brand); }
+  .stat small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; } .tabs a { padding: 7px 12px; border-radius: 99px; border: 1px solid #CDD4E0; background: #fff; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: none; } .tabs a.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .filters label.lbl { display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-weight: 600; color: var(--muted); } .filters label.lbl input, .filters label.lbl select { min-width: 0; flex: none; color: var(--ink); font-weight: 400; font-size: 15px; }
+  .funnel { display: flex; flex-direction: column; gap: 8px; } .funnel div { display: grid; grid-template-columns: 150px minmax(0, 1fr) 70px; gap: 10px; align-items: center; font-size: 14px; } .funnel i { display: block; height: 10px; border-radius: 99px; background: var(--brand); min-width: 2px; } .funnel b { text-align: right; color: var(--ink); }
+  .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  #b-month { height: 38px; padding: 0 10px; border: 1px solid #CDD4E0; border-radius: 8px; background: #fff; }
+  tfoot td { font-weight: 700; color: var(--ink); background: var(--soft); }
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 8px; font-weight: 600; z-index: 20; }
   @media (max-width: 900px) {
     .shell { grid-template-columns: minmax(0, 1fr); }
@@ -100,7 +107,8 @@
 <script>
 (function () {
   var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { storageKey: 'tbf-team-auth' } }), root = document.getElementById('root'), modal = document.getElementById('modal');
-  var S = { me: null, deals: [], apps: [], pays: [], partners: [], news: [] }, filter = { q: '', stage: 'open' }, snap = '', toastT;
+  var S = { me: null, deals: [], apps: [], pays: [], partners: [], news: [], products: [], productPartners: [], settings: {}, winners: [], board: {} }, filter = { q: '', stage: 'open' }, snap = '', toastT;
+  var A = { range: 'month', from: '', to: '', partner: 'aff', product: '', status: '', month: '' };
   var BUREAU = { EX: 'Experian', EQ: 'Equifax', TU: 'TransUnion' };
 
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -153,11 +161,18 @@
       sb.from('round_payments').select('*'),
       sb.from('partners').select('*').order('created_at', { ascending: false }),
       sb.from('news').select('*').order('created_at', { ascending: false }),
-      sb.from('deal_messages').select('*').order('created_at', { ascending: false })
+      sb.from('deal_messages').select('*').order('created_at', { ascending: false }),
+      sb.from('products').select('*').order('sort').order('name'),
+      sb.from('product_partners').select('*'),
+      sb.from('program_settings').select('*'),
+      sb.from('program_winners').select('*').order('month', { ascending: false })
     ]).then(function (x) {
       x.forEach(function (r) { if (r.error) throw r.error; });
       S.deals = x[0].data || []; S.apps = x[1].data || []; S.pays = x[2].data || []; S.partners = (x[3].data || []).filter(function (p) { return p.role !== 'team'; }); S.news = x[4].data || []; S.messages = x[5].data || [];
       S.teamAll = x[3].data || [];
+      S.products = x[6].data || []; S.productPartners = x[7].data || []; S.winners = x[9].data || [];
+      S.settings = {}; (x[8].data || []).forEach(function (r) { S.settings[r.key] = r.value; });
+      S.board = {};
     });
   }
   function enter() {
@@ -176,14 +191,14 @@
   function route() { var h = (location.hash || '#today').slice(1).split('/'); return { page: h[0] || 'today', id: h[1] }; }
   function render() {
     var r = route(), late = feeItems().filter(function (f) { return f.late; }).length, owed = owedItems().length;
-    var nav = [['today', 'Today', late], ['deals', 'Clients', 0], ['partners', 'Partners', 0], ['payouts', 'Payouts', owed], ['news', 'Partner news', 0]];
+    var nav = [['today', 'Today', late], ['deals', 'Clients', 0], ['partners', 'Partners', 0], ['payouts', 'Payouts', owed], ['news', 'Partner news', 0], ['admin', 'Admin', 0]];
     var on = r.page === 'deal' ? 'deals' : r.page;
     var scroll = window.scrollY;
-    var body = r.page === 'deal' ? dealPage(r.id) : r.page === 'deals' ? dealsPage() : r.page === 'partners' ? partnersPage() : r.page === 'payouts' ? payoutsPage() : r.page === 'news' ? newsPage() : todayPage();
+    var body = r.page === 'deal' ? dealPage(r.id) : r.page === 'deals' ? dealsPage() : r.page === 'partners' ? partnersPage() : r.page === 'payouts' ? payoutsPage() : r.page === 'news' ? newsPage() : r.page === 'admin' ? adminPage(r.id) : todayPage();
     root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand">The Business Funders<small>Team Desk</small></div><nav class="nav" aria-label="Team">' + nav.map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '"' + (on === n[0] ? ' aria-current="page"' : '') + '>' + n[1] + (n[2] ? '<em>' + n[2] + '</em>' : '') + '</a>'; }).join('') + '</nav>'
       + '<div class="rail-foot"><span>' + esc(S.me.email) + '</span><button class="link" id="logout">Log out</button></div></aside><main><div class="wrap">' + body + '</div></main></div>';
     window.scrollTo(0, scroll);
-    snap = JSON.stringify([S.deals, S.apps, S.pays, S.partners, S.news, S.messages]);
+    snap = JSON.stringify([S.deals, S.apps, S.pays, S.partners, S.news, S.messages, S.products, S.productPartners, S.settings, S.winners]);
   }
   function queue(title, items, empty) { return '<section class="card"><h2>' + title + (items.length ? ' <span class="pill mute">' + items.length + '</span>' : '') + '</h2><div>' + (items.length ? items.join('') : '<p class="empty">' + empty + '</p>') + '</div></section>'; }
   function qRow(d, sub, right) { return '<a class="q" href="#deal/' + d.id + '"><span><b>' + esc(dealName(d)) + '</b><small>' + sub + '</small></span><span class="r">' + right + '</span></a>'; }
@@ -246,7 +261,7 @@
       + '<section class="card"><h2>Ask the partner</h2><form class="inline" id="f-item"><div class="field"><label for="it">What do you need?</label><input id="it" name="text" placeholder="Example: 4 months of bank statements" required></div><button class="btn">Ask</button></form>' + items.map(function (it, i) { return '<label class="tick"><input type="checkbox" data-item="' + i + '"' + (it.done ? ' checked' : '') + '><span' + (it.done ? ' style="text-decoration:line-through;color:var(--muted)"' : '') + '>' + esc(it.text) + '</span></label>'; }).join('') + '</section>'
       + '<section class="card"><h2>Contact</h2><div class="kv"><span>Name</span><b>' + esc((d.first + ' ' + d.last).trim()) + '</b><span>Email</span><b>' + esc(d.email) + '</b><span>Phone</span><b>' + esc(d.phone) + '</b><span>Sales</span><b>' + esc(d.sales || '–') + ' a month</b><span>Score</span><b>' + esc(d.score || '–') + '</b><span>In business</span><b>' + esc(d.tib || '–') + '</b><span>Industry</span><b>' + esc(d.industry || '–') + '</b><span>State</span><b>' + esc(d.state || '–') + '</b></div></section></div></div>';
   }
-  function estFor(d, F) { var p = partnerOf(d.partner_code); if (!p) return 0; return Math.max(0, Math.round(F.accepted * (d.fee_pct == null ? 10 : +d.fee_pct) / 100 * (p.high_volume ? 50 : 30) / 100 - (+d.commission || 0))); }
+  function estFor(d, F) { var p = partnerOf(d.partner_code); if (!p) return 0; return Math.max(0, Math.round(F.accepted * (d.fee_pct == null ? 10 : +d.fee_pct) / 100 * rateOf(d) / 100 - (+d.commission || 0))); }
   function partnersPage() {
     function row(p) {
       var ds = S.deals.filter(function (d) { return d.partner_code === p.code; });
@@ -255,7 +270,7 @@
       var lastMonth = ds.filter(function (d) { var f = d.funded_date && new Date(d.funded_date); return f && f >= lastStart && f < thisStart; }).length;
       var off = !!p.removed_at;
       return '<tr' + (off ? ' style="opacity:.6"' : '') + '><td><b>' + esc((p.first + ' ' + p.last).trim()) + '</b><small>' + esc(p.company || '') + (off ? ' · Removed ' + date(p.removed_at) : '') + '</small></td><td>' + esc(p.code) + '<small>' + (p.referred_by ? 'Under ' + esc(partnerName(p.referred_by)) : 'Direct') + '</small></td><td>' + esc(p.email) + '<small>' + esc(p.phone || '') + '</small></td><td class="num">' + ds.length + '</td><td class="num">' + money(funded) + '</td><td class="num"><b>' + money(earned) + '</b></td>'
-        + '<td>' + (off ? '–' : '<label class="tick"><input type="checkbox" data-a="hv" data-id="' + esc(p.id) + '"' + (p.high_volume ? ' checked' : '') + '><span>' + (p.high_volume ? '50%' : '30%') + '</span></label><small>' + lastMonth + ' funded last month</small>') + '</td>'
+        + '<td>' + (off ? '–' : '<label class="tick"><input type="checkbox" data-a="hv" data-id="' + esc(p.id) + '"' + (p.high_volume ? ' checked' : '') + '><span>' + (p.high_volume ? 'High-volume rate' : 'Standard rate') + '</span></label><small>' + lastMonth + ' funded last month</small>') + '</td>'
         + '<td style="white-space:nowrap">' + (off ? '<button class="btn sm" data-a="restore-partner" data-id="' + esc(p.id) + '">Restore access</button>' : '<button class="btn sm" data-a="resend-partner" data-id="' + esc(p.id) + '">Resend package</button> <button class="btn sm" data-a="remove-partner" data-id="' + esc(p.id) + '" style="color:var(--bad)">Remove access</button>') + '</td></tr>';
     }
     var active = S.partners.filter(function (p) { return !p.removed_at; }), gone = S.partners.filter(function (p) { return p.removed_at; });
@@ -278,6 +293,227 @@
     return '<div class="head"><div><h1>Partner news</h1><p class="sub">Shows on every partner\'s home page.</p></div></div><section class="card"><form class="inline news-form" id="f-news"><div class="field"><label for="nw">New update</label><input id="nw" name="text" required></div><div class="field news-from"><label for="nf">From (your name)</label><input id="nf" name="author" required maxlength="80" value="' + esc(newsFrom()) + '"></div><button class="btn primary">Post</button></form>' + (S.news.map(function (n) { return '<div class="note">' + esc(n.text) + '<small>' + (n.author ? 'From ' + esc(n.author) + ' · ' : '') + date(n.created_at) + (n.author_email ? ' · ' + esc(n.author_email) : '') + '</small></div>'; }).join('') || '<p class="empty">Nothing posted yet.</p>') + '</section>';
   }
 
+  /* ---------- Admin: the affiliate program's numbers, income, products and leaderboard ---------- */
+  function nz(v, dflt) { return v === null || v === undefined || v === '' || isNaN(+v) ? dflt : +v; }
+  function pct(v) { return (Math.round(+v * 100) / 100) + '%'; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(dt) { return dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()); }
+  function monthKey(dt) { return dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-01'; }
+  function monthLabel(k) { var p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); }
+  /* Rates were locked on each client when they came in, from the product's settings at the time. */
+  function rateOf(d) { var p = partnerOf(d.partner_code); return p && p.high_volume ? nz(d.hv_payout_pct, 50) : nz(d.payout_pct, 30); }
+  function counts(a) { return a.status === 'approved' && a.client_decision !== 'rejected'; }
+  function dealById(id) { return S.deals.filter(function (d) { return d.id === id; })[0]; }
+  function productNames() {
+    var names = S.products.filter(function (p) { return p.active; }).map(function (p) { return p.name; });
+    return names.length ? names : PRODUCTS.map(function (p) { return p.name; });
+  }
+  function owedOn(d) { return (+d.commission || 0) - (+d.commission_paid || 0) + (+d.override_amt || 0) - (+d.override_paid || 0); }
+  function activeAffiliates() { return S.partners.filter(function (p) { return !p.removed_at && p.role !== 'team'; }); }
+  /* One row per fee payment. The partner's share is split across payments in proportion to each payment. */
+  function feeRows() {
+    return S.pays.map(function (p) {
+      var d = dealById(p.deal_id); if (!d) return null;
+      var amt = +p.amount || 0, cf = +d.collected_fee || 0, share = cf > 0 ? amt / cf : 0, sp = (partnerOf(d.partner_code) || {}).referred_by;
+      var comm = d.partner_code ? (cf > 0 ? (+d.commission || 0) * share : amt * rateOf(d) / 100) : 0;
+      var ov = d.partner_code && sp ? (cf > 0 ? (+d.override_amt || 0) * share : amt * nz(d.override_pct, 2.5) / 100) : 0;
+      return { at: p.paid_at, d: d, round: p.round, fee: amt, comm: comm, ov: ov, net: amt - comm - ov };
+    }).filter(Boolean);
+  }
+  function fundRows() {
+    return S.apps.filter(function (a) { return counts(a) && a.approved_at; }).map(function (a) {
+      var d = dealById(a.deal_id); return d ? { at: a.approved_at, d: d, lender: a.lender, round: a.round, amt: +a.approved_amt || 0, card: a.charge_card } : null;
+    }).filter(Boolean);
+  }
+  function setRange(r) {
+    var now = new Date(); A.range = r;
+    if (r === 'month') { A.from = ymd(new Date(now.getFullYear(), now.getMonth(), 1)); A.to = ymd(now); }
+    else if (r === 'last') { A.from = ymd(new Date(now.getFullYear(), now.getMonth() - 1, 1)); A.to = ymd(new Date(now.getFullYear(), now.getMonth(), 0)); }
+    else if (r === 'quarter') { A.from = ymd(new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1)); A.to = ymd(now); }
+    else if (r === 'year') { A.from = ymd(new Date(now.getFullYear(), 0, 1)); A.to = ymd(now); }
+    else if (r === 'all') { A.from = ''; A.to = ''; }
+  }
+  function inRange(at) {
+    if (!at) return false; var t = new Date(at);
+    if (A.from && t < new Date(A.from + 'T00:00:00')) return false;
+    if (A.to) { var e = new Date(A.to + 'T00:00:00'); e.setDate(e.getDate() + 1); if (t >= e) return false; }
+    return true;
+  }
+  function matchDeal(d) {
+    if (A.partner === 'aff' && !d.partner_code) return false;
+    if (A.partner === 'direct' && d.partner_code) return false;
+    if (A.partner !== 'aff' && A.partner !== 'all' && A.partner !== 'direct' && d.partner_code !== A.partner) return false;
+    if (A.product && String(d.product || '').toLowerCase() !== A.product.toLowerCase()) return false;
+    if (A.status === 'owed' && !(owedOn(d) > 0.004)) return false;
+    if (A.status === 'paid' && !((+d.commission || 0) > 0 && owedOn(d) <= 0.004)) return false;
+    return true;
+  }
+  function sum(list, k) { return list.reduce(function (t, r) { return t + (+r[k] || 0); }, 0); }
+
+  function adminPage(tab) {
+    tab = tab || 'overview';
+    var tabs = [['overview', 'Overview'], ['income', 'Income tracker'], ['products', 'Products'], ['board', 'Leaderboard & prize']];
+    var body = tab === 'income' ? adminIncome() : tab === 'products' ? adminProducts() : tab === 'board' ? adminBoard() : adminOverview();
+    return '<div class="head"><div><h1>Admin</h1><p class="sub">The affiliate program: numbers, income, products and the monthly leaderboard.</p></div></div>'
+      + '<nav class="tabs" aria-label="Admin sections">' + tabs.map(function (t) { return '<a href="#admin/' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join('') + '</nav>' + body;
+  }
+
+  function adminOverview() {
+    var now = new Date(), mStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    function thisMonth(at) { return at && new Date(at) >= mStart; }
+    var aff = S.deals.filter(function (d) { return d.partner_code; }), affIds = {}; aff.forEach(function (d) { affIds[d.id] = 1; });
+    var fees = feeRows().filter(function (r) { return affIds[r.d.id]; }), funds = fundRows().filter(function (r) { return affIds[r.d.id]; });
+    var act = activeAffiliates(), newAff = act.filter(function (p) { return thisMonth(p.created_at); }).length;
+    var earned = aff.reduce(function (t, d) { return t + (+d.commission || 0) + (+d.override_amt || 0); }, 0), paid = aff.reduce(function (t, d) { return t + (+d.commission_paid || 0) + (+d.override_paid || 0); }, 0);
+    var feeAll = sum(fees, 'fee'), feeM = sum(fees.filter(function (r) { return thisMonth(r.at); }), 'fee');
+    var netAll = sum(fees, 'net'), netM = sum(fees.filter(function (r) { return thisMonth(r.at); }), 'net');
+    var fundAll = sum(funds, 'amt'), fundM = sum(funds.filter(function (r) { return thisMonth(r.at); }), 'amt');
+    var fundedDeals = {}; funds.forEach(function (r) { fundedDeals[r.d.id] = 1; });
+    var stats = '<div class="stats">'
+      + '<div class="stat"><span>Active affiliates</span><b>' + act.length + '</b><small>' + newAff + ' joined this month</small></div>'
+      + '<div class="stat"><span>Clients referred</span><b>' + aff.length + '</b><small>' + aff.filter(function (d) { return thisMonth(d.created_at); }).length + ' this month</small></div>'
+      + '<div class="stat"><span>Funded through affiliates</span><b>' + money(fundAll) + '</b><small>' + money(fundM) + ' this month</small></div>'
+      + '<div class="stat"><span>Fees collected</span><b>' + money(feeAll) + '</b><small>' + money(feeM) + ' this month</small></div>'
+      + '<div class="stat"><span>Affiliate payouts earned</span><b>' + money(earned) + '</b><small>Commissions and overrides</small></div>'
+      + '<div class="stat"><span>Paid out</span><b>' + money(paid) + '</b></div>'
+      + '<div class="stat ' + (earned - paid > 0.5 ? 'alert' : '') + '"><span>Owed to affiliates</span><b>' + money(earned - paid) + '</b><small><a href="#payouts">Open payouts</a></small></div>'
+      + '<div class="stat"><span>Net to us</span><b>' + money(netAll) + '</b><small>' + money(netM) + ' this month</small></div></div>';
+    var steps = [['Referred', aff.length], ['Agreement signed', aff.filter(function (d) { return d.agreement_signed_at; }).length], ['Application in', aff.filter(function (d) { return d.application_received_at; }).length], ['Funded', Object.keys(fundedDeals).length], ['Fee collected', aff.filter(function (d) { return +d.collected_fee > 0; }).length]];
+    var funnel = '<section class="card"><h2>Affiliate client funnel</h2><div class="funnel">' + steps.map(function (s) { var w = aff.length ? Math.round(s[1] / aff.length * 100) : 0; return '<div><span>' + s[0] + '</span><i style="width:' + w + '%"></i><b>' + s[1] + (aff.length ? ' · ' + w + '%' : '') + '</b></div>'; }).join('') + '</div></section>';
+    var byProd = {};
+    aff.forEach(function (d) { var k = d.product || 'Not set'; byProd[k] = byProd[k] || { n: 0, funded: 0, fees: 0 }; byProd[k].n++; });
+    funds.forEach(function (r) { var k = r.d.product || 'Not set'; byProd[k].funded += r.amt; });
+    fees.forEach(function (r) { var k = r.d.product || 'Not set'; byProd[k].fees += r.fee; });
+    var prodRows = Object.keys(byProd).sort(function (a, b) { return byProd[b].funded - byProd[a].funded || byProd[b].n - byProd[a].n; });
+    var products = '<section class="card"><h2>By product</h2>' + (prodRows.length ? '<table><thead><tr><th>Product</th><th class="num">Clients</th><th class="num">Funded</th><th class="num">Fees</th></tr></thead><tbody>' + prodRows.map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="num">' + byProd[k].n + '</td><td class="num">' + money(byProd[k].funded) + '</td><td class="num">' + money(byProd[k].fees) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="empty">No affiliate clients yet.</p>') + '</section>';
+    var perf = S.partners.map(function (p) {
+      var ds = aff.filter(function (d) { return d.partner_code === p.code; }), ids = {}; ds.forEach(function (d) { ids[d.id] = 1; });
+      var f = funds.filter(function (r) { return ids[r.d.id]; }), fd = {}; f.forEach(function (r) { fd[r.d.id] = 1; });
+      var last = ds.reduce(function (m, d) { return d.created_at > m ? d.created_at : m; }, '');
+      var e = ds.reduce(function (t, d) { return t + (+d.commission || 0); }, 0), ov = aff.filter(function (d) { var x = partnerOf(d.partner_code); return x && x.referred_by === p.code; }).reduce(function (t, d) { return t + (+d.override_amt || 0); }, 0);
+      var recruits = S.partners.filter(function (x) { return x.referred_by === p.code; }).length;
+      return { p: p, refs: ds.length, funded: Object.keys(fd).length, amt: sum(f, 'amt'), fees: sum(fees.filter(function (r) { return ids[r.d.id]; }), 'fee'), earned: e + ov, owed: ds.reduce(function (t, d) { return t + Math.max(0, (+d.commission || 0) - (+d.commission_paid || 0)); }, 0), last: last, recruits: recruits };
+    }).sort(function (a, b) { return b.amt - a.amt || b.refs - a.refs; });
+    var idle = perf.filter(function (r) { return !r.p.removed_at && (!r.last || new Date(r.last) < new Date(now.getTime() - 30 * 864e5)); }).length;
+    var perfTable = '<section class="card"><div class="head"><h2>Affiliate performance, all time</h2><span class="sub">' + idle + ' active affiliate' + (idle === 1 ? ' has' : 's have') + ' not referred anyone in 30 days</span></div>' + (perf.length ? '<div style="overflow-x:auto"><table><thead><tr><th>Affiliate</th><th class="num">Referred</th><th class="num">Funded</th><th class="num">Funded $</th><th class="num">Fees</th><th class="num">Earned</th><th class="num">Owed</th><th class="num">Recruits</th><th>Last referral</th></tr></thead><tbody>'
+      + perf.map(function (r) { return '<tr class="rowlink" data-a="inc-partner" data-code="' + esc(r.p.code) + '"' + (r.p.removed_at ? ' style="opacity:.6"' : '') + '><td><b>' + esc((r.p.first + ' ' + r.p.last).trim()) + '</b><small>' + esc(r.p.code) + (r.p.high_volume ? ' · High volume' : '') + (r.p.removed_at ? ' · Removed' : '') + '</small></td><td class="num">' + r.refs + '</td><td class="num">' + r.funded + '</td><td class="num">' + money(r.amt) + '</td><td class="num">' + money(r.fees) + '</td><td class="num"><b>' + money(r.earned) + '</b></td><td class="num">' + (r.owed > 0.5 ? money(r.owed) : '–') + '</td><td class="num">' + r.recruits + '</td><td>' + (r.last ? date(r.last) : '<span class="pill mute">None yet</span>') + '</td></tr>'; }).join('')
+      + '</tbody></table></div><p class="sub">Click an affiliate to open their income.</p>' : '<p class="empty">No affiliates yet.</p>') + '</section>';
+    return stats + '<div class="cols">' + funnel + products + '</div>' + perfTable;
+  }
+
+  function adminIncome() {
+    if (!A.range) setRange('month'); if (A.range !== 'custom' && !A.from && A.range !== 'all') setRange(A.range);
+    var fees = feeRows().filter(function (r) { return inRange(r.at) && matchDeal(r.d); }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+    var funds = fundRows().filter(function (r) { return inRange(r.at) && matchDeal(r.d); }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+    var fd = {}; funds.forEach(function (r) { fd[r.d.id] = 1; });
+    var prods = productNames().slice(); S.deals.forEach(function (d) { if (d.product && prods.indexOf(d.product) < 0) prods.push(d.product); });
+    function opt(v, label, cur) { return '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+    var filters = '<div class="filters" style="align-items:flex-end">'
+      + '<label class="lbl">Dates<select id="i-range">' + [['month', 'This month'], ['last', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year'], ['all', 'All time'], ['custom', 'Custom']].map(function (o) { return opt(o[0], o[1], A.range); }).join('') + '</select></label>'
+      + '<label class="lbl">From<input type="date" id="i-from" value="' + esc(A.from) + '"></label><label class="lbl">To<input type="date" id="i-to" value="' + esc(A.to) + '"></label>'
+      + '<label class="lbl">Affiliate<select id="i-partner">' + opt('aff', 'All affiliate clients', A.partner) + opt('all', 'Everything, including direct clients', A.partner) + opt('direct', 'Direct clients only', A.partner) + S.partners.map(function (p) { return opt(p.code, (p.first + ' ' + p.last).trim() + ' (' + p.code + ')', A.partner); }).join('') + '</select></label>'
+      + '<label class="lbl">Product<select id="i-product">' + opt('', 'All products', A.product) + prods.map(function (n) { return opt(n, n, A.product); }).join('') + '</select></label>'
+      + '<label class="lbl">Affiliate payout<select id="i-status">' + opt('', 'Any', A.status) + opt('owed', 'Still owed', A.status) + opt('paid', 'Paid in full', A.status) + '</select></label>'
+      + '<button class="btn" data-a="i-reset">Reset</button></div>';
+    var stats = '<div class="stats">'
+      + '<div class="stat"><span>Funded</span><b>' + money(sum(funds, 'amt')) + '</b><small>' + Object.keys(fd).length + ' client' + (Object.keys(fd).length === 1 ? '' : 's') + ', ' + funds.length + ' approval' + (funds.length === 1 ? '' : 's') + '</small></div>'
+      + '<div class="stat"><span>Fees collected</span><b>' + money(sum(fees, 'fee')) + '</b><small>' + fees.length + ' payment' + (fees.length === 1 ? '' : 's') + '</small></div>'
+      + '<div class="stat"><span>Affiliate payouts</span><b>' + money(sum(fees, 'comm') + sum(fees, 'ov')) + '</b><small>' + money(sum(fees, 'comm')) + ' commission, ' + money(sum(fees, 'ov')) + ' override</small></div>'
+      + '<div class="stat"><span>Net to us</span><b>' + money(sum(fees, 'net')) + '</b></div></div>';
+    var feeTable = '<section class="card"><div class="head"><h2>Fees collected</h2><button class="btn sm" data-a="csv-fees"' + (fees.length ? '' : ' disabled') + '>Download CSV</button></div>' + (fees.length ? '<div style="overflow-x:auto"><table><thead><tr><th>Paid</th><th>Client</th><th>Affiliate</th><th>Product</th><th class="num">Fee</th><th class="num">Commission</th><th class="num">Override</th><th class="num">Net</th><th>Payout</th></tr></thead><tbody>'
+      + fees.map(function (r) { var o = owedOn(r.d); return '<tr class="rowlink" data-open="' + r.d.id + '"><td>' + date(r.at) + '<small>Round ' + r.round + '</small></td><td><b>' + esc(dealName(r.d)) + '</b></td><td>' + esc(r.d.partner_code ? partnerName(r.d.partner_code) : 'Direct') + '</td><td>' + esc(r.d.product || '–') + '</td><td class="num">' + money(r.fee) + '</td><td class="num">' + money(r.comm) + '</td><td class="num">' + (r.ov ? money(r.ov) : '–') + '</td><td class="num"><b>' + money(r.net) + '</b></td><td>' + (!r.d.partner_code ? '' : o > 0.004 ? '<span class="pill warn">Owed</span>' : '<span class="pill good">Paid</span>') + '</td></tr>'; }).join('')
+      + '</tbody><tfoot><tr><td colspan="4">Total</td><td class="num">' + money(sum(fees, 'fee')) + '</td><td class="num">' + money(sum(fees, 'comm')) + '</td><td class="num">' + money(sum(fees, 'ov')) + '</td><td class="num">' + money(sum(fees, 'net')) + '</td><td></td></tr></tfoot></table></div>' : '<p class="empty">No fees collected for these filters.</p>') + '</section>';
+    var fundTable = '<section class="card"><div class="head"><h2>Funding</h2><button class="btn sm" data-a="csv-funds"' + (funds.length ? '' : ' disabled') + '>Download CSV</button></div><p class="sub">Approvals that count (the client did not pass), by the date approved.</p>' + (funds.length ? '<div style="overflow-x:auto"><table><thead><tr><th>Approved</th><th>Client</th><th>Affiliate</th><th>Product</th><th>Lender</th><th class="num">Amount</th></tr></thead><tbody>'
+      + funds.map(function (r) { return '<tr class="rowlink" data-open="' + r.d.id + '"><td>' + date(r.at) + '<small>Round ' + r.round + '</small></td><td><b>' + esc(dealName(r.d)) + '</b></td><td>' + esc(r.d.partner_code ? partnerName(r.d.partner_code) : 'Direct') + '</td><td>' + esc(r.d.product || '–') + '</td><td>' + esc(r.lender) + (r.card ? '<small>Charge card</small>' : '') + '</td><td class="num"><b>' + money(r.amt) + '</b></td></tr>'; }).join('')
+      + '</tbody><tfoot><tr><td colspan="5">Total</td><td class="num">' + money(sum(funds, 'amt')) + '</td></tr></tfoot></table></div>' : '<p class="empty">No funding for these filters.</p>') + '</section>';
+    return filters + stats + feeTable + fundTable;
+  }
+  function csv(name, head, rows) {
+    function cell(v) { v = v == null ? '' : String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var text = [head].concat(rows).map(function (r) { return r.map(cell).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function r2(n) { return (Math.round(n * 100) / 100).toFixed(2); }
+  function exportFees() {
+    var rows = feeRows().filter(function (r) { return inRange(r.at) && matchDeal(r.d); }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); });
+    csv('fees-' + (A.from || 'start') + '-to-' + (A.to || ymd(new Date())) + '.csv', ['Paid', 'Client', 'Affiliate', 'Affiliate code', 'Product', 'Round', 'Fee', 'Commission', 'Override', 'Net', 'Payout status'],
+      rows.map(function (r) { return [ymd(new Date(r.at)), dealName(r.d), r.d.partner_code ? partnerName(r.d.partner_code) : 'Direct', r.d.partner_code || '', r.d.product || '', r.round, r2(r.fee), r2(r.comm), r2(r.ov), r2(r.net), !r.d.partner_code ? '' : owedOn(r.d) > 0.004 ? 'Owed' : 'Paid']; }));
+  }
+  function exportFunds() {
+    var rows = fundRows().filter(function (r) { return inRange(r.at) && matchDeal(r.d); }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); });
+    csv('funding-' + (A.from || 'start') + '-to-' + (A.to || ymd(new Date())) + '.csv', ['Approved', 'Client', 'Affiliate', 'Affiliate code', 'Product', 'Lender', 'Round', 'Amount'],
+      rows.map(function (r) { return [ymd(new Date(r.at)), dealName(r.d), r.d.partner_code ? partnerName(r.d.partner_code) : 'Direct', r.d.partner_code || '', r.d.product || '', r.lender, r.round, r2(r.amt)]; }));
+  }
+
+  function productDeals(p) { return S.deals.filter(function (d) { return String(d.product || '').toLowerCase() === String(p.name).toLowerCase(); }); }
+  function adminProducts() {
+    var rows = S.products.map(function (p) {
+      var who = p.open_to_all ? 'All affiliates' : S.productPartners.filter(function (x) { return x.product_id === p.id; }).length + ' selected';
+      return '<tr class="rowlink" data-a="edit-product" data-id="' + p.id + '"' + (p.active ? '' : ' style="opacity:.6"') + '><td><b>' + esc(p.name) + '</b><small>' + esc(p.about || '') + '</small></td><td>' + (p.open_to_all ? who : '<span class="pill warn">' + who + '</span>') + '</td><td class="num">' + pct(p.fee_pct) + '</td><td class="num"><b>' + pct(p.payout_pct) + '</b></td><td class="num">' + pct(p.hv_payout_pct) + '</td><td class="num">' + pct(p.override_pct) + '</td><td class="num">' + productDeals(p).length + '</td><td>' + (p.active ? '<span class="pill good">Live</span>' : '<span class="pill mute">Hidden</span>') + '</td></tr>';
+    }).join('');
+    return '<div class="head"><p class="sub" style="max-width:760px">What affiliates can send you and what they earn. Rates lock on each client when the client comes in, so changes here apply to new clients only. Hidden products stay on existing clients but can\'t be picked for new ones.</p><button class="btn primary" data-a="add-product">Add product</button></div>'
+      + '<div class="tablewrap">' + (rows ? '<table><thead><tr><th>Product</th><th>Who can sell it</th><th class="num">Our fee</th><th class="num">Affiliate payout</th><th class="num">High volume</th><th class="num">Override</th><th class="num">Clients</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p class="empty" style="padding:16px">No products yet.</p>') + '</div>'
+      + '<p class="sub">Payout, high volume and override are a percent of the fee we collect. Override goes to the affiliate who recruited the seller.</p>';
+  }
+  function openProduct(p) {
+    var sel = {}; if (p) S.productPartners.forEach(function (x) { if (x.product_id === p.id) sel[x.partner_code] = 1; });
+    var used = p ? productDeals(p).length : 0;
+    function num(n, label, v, help) { return '<div class="field"><label for="pr-' + n + '">' + label + '</label><input id="pr-' + n + '" name="' + n + '" inputmode="decimal" required value="' + esc(v) + '">' + (help ? '<small class="sub">' + help + '</small>' : '') + '</div>'; }
+    modal.innerHTML = '<form class="dlg" id="f-product" data-id="' + (p ? p.id : '') + '"><div class="head"><h2>' + (p ? 'Edit product' : 'Add product') + '</h2><button type="button" class="btn sm" data-a="close">Close</button></div><div class="fields">'
+      + '<div class="field full"><label for="pr-name">Name</label><input id="pr-name" name="name" required maxlength="80" value="' + esc(p ? p.name : '') + '"' + (used ? ' readonly' : '') + '>' + (used ? '<small class="sub">' + used + ' client' + (used === 1 ? ' uses' : 's use') + ' this name, so it can\'t be renamed. Hide it and add a new product instead.</small>' : '') + '</div>'
+      + '<div class="field full"><label for="pr-about">What it is (affiliates see this)</label><textarea id="pr-about" name="about" rows="2" maxlength="400">' + esc(p ? p.about : '') + '</textarea></div>'
+      + num('fee_pct', 'Our fee to the client, %', p ? p.fee_pct : 10) + num('payout_pct', 'Affiliate payout, % of our fee', p ? p.payout_pct : 30)
+      + num('hv_payout_pct', 'High-volume payout, % of our fee', p ? p.hv_payout_pct : 50, 'For affiliates you mark high volume (10+ funded in a month).') + num('override_pct', 'Recruiter override, % of our fee', p ? p.override_pct : 2.5)
+      + num('sort', 'Order in lists', p ? p.sort : 50, 'Lower shows first.') + '<div class="field"><label>Status</label><label class="tick"><input type="checkbox" name="active"' + (!p || p.active ? ' checked' : '') + '><span>Live (can be picked for new clients)</span></label></div>'
+      + '<div class="field full"><label>Who can sell it</label><label class="tick"><input type="radio" name="open" value="all"' + (!p || p.open_to_all ? ' checked' : '') + '><span>All affiliates</span></label><label class="tick"><input type="radio" name="open" value="some"' + (p && !p.open_to_all ? ' checked' : '') + '><span>Only the affiliates ticked below</span></label>'
+      + '<div class="checks">' + (S.partners.filter(function (x) { return !x.removed_at; }).map(function (x) { return '<label class="tick"><input type="checkbox" name="pp" value="' + esc(x.code) + '"' + (sel[x.code] ? ' checked' : '') + '><span>' + esc((x.first + ' ' + x.last).trim()) + '</span></label>'; }).join('') || '<span class="empty">No affiliates yet.</span>') + '</div>'
+      + '<small class="sub">Affiliates who can\'t sell it don\'t see it, and clients they send for it earn them no payout.</small></div></div>'
+      + '<p class="err" id="a-err" hidden></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary">Save</button>' + (p ? '<button type="button" class="btn" data-a="del-product" data-id="' + p.id + '" style="color:var(--bad)">Delete</button>' : '') + '</div></form>';
+    modal.showModal();
+  }
+  function saveProduct(f) {
+    var id = f.getAttribute('data-id'), was = id ? S.products.filter(function (x) { return String(x.id) === id; })[0] : null;
+    function n(k) { return +String(f[k].value).replace(/[^0-9.]/g, ''); }
+    var rec = { name: f.name.value.trim(), about: f.about.value.trim(), fee_pct: n('fee_pct'), payout_pct: n('payout_pct'), hv_payout_pct: n('hv_payout_pct'), override_pct: n('override_pct'), sort: Math.round(n('sort')) || 0, active: f.active.checked, open_to_all: f.open.value === 'all' };
+    var picked = Array.prototype.filter.call(f.querySelectorAll('input[name=pp]'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+    if (!rec.name) return aerr('Enter a name.');
+    if ([rec.fee_pct, rec.payout_pct, rec.hv_payout_pct, rec.override_pct].some(function (v) { return isNaN(v) || v < 0 || v > 100; })) return aerr('Percents must be between 0 and 100.');
+    if (rec.hv_payout_pct < rec.payout_pct) return aerr('The high-volume payout should be at least the normal payout.');
+    if (!rec.open_to_all && !picked.length) return aerr('Tick at least one affiliate, or choose All affiliates.');
+    if (S.products.some(function (x) { return x !== was && x.name.toLowerCase() === rec.name.toLowerCase(); })) return aerr('There is already a product with that name.');
+    var btn = f.querySelector('button.primary'); btn.disabled = true;
+    (was ? sb.from('products').update(rec).eq('id', was.id).select().single() : sb.from('products').insert(rec).select().single()).then(function (r) {
+      if (r.error) throw r.error;
+      var pid = r.data.id;
+      return sb.from('product_partners').delete().eq('product_id', pid).then(function (x) {
+        if (x.error) throw x.error;
+        if (rec.open_to_all) return;
+        return sb.from('product_partners').insert(picked.map(function (c) { return { product_id: pid, partner_code: c }; })).then(function (y) { if (y.error) throw y.error; });
+      });
+    }).then(function () { modal.close(); toast('Product saved'); refresh(); }, function () { btn.disabled = false; aerr('That did not save. Please try again.'); });
+  }
+
+  function lastMonths(n) { var out = [], now = new Date(); for (var i = 0; i < n; i++) out.push(monthKey(new Date(now.getFullYear(), now.getMonth() - i, 1))); return out; }
+  function adminBoard() {
+    var months = lastMonths(12), cur = months[0]; if (!A.month || months.indexOf(A.month) < 0) A.month = cur;
+    var rows = S.board[A.month];
+    if (!rows) { sb.rpc('program_leaderboard', { p_month: A.month }).then(function (r) { S.board[A.month] = r.error ? [] : r.data || []; if (route().page === 'admin' && route().id === 'board') render(); }); }
+    var act = activeAffiliates().length, min = +(S.settings.prize_min_affiliates || 10), prize = S.settings.prize_text || '';
+    var live = prize && act >= min;
+    var win = S.winners.filter(function (w) { return String(w.month).slice(0, 10) === A.month; })[0];
+    var top = rows && rows[0] && rows[0].points > 0 ? rows[0] : null;
+    var board = '<section class="card"><div class="head"><h2>Leaderboard</h2><select id="b-month" aria-label="Month">' + months.map(function (m) { return '<option value="' + m + '"' + (m === A.month ? ' selected' : '') + '>' + monthLabel(m) + (m === cur ? ' (so far)' : '') + '</option>'; }).join('') + '</select></div>'
+      + (!rows ? '<p class="empty">Loading…</p>' : !rows.length ? '<p class="empty">No affiliates this month.</p>' : '<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Affiliate</th><th class="num">Points</th><th class="num">Referrals</th><th class="num">Funded clients</th><th class="num">Funded $</th><th class="num">Recruits</th></tr></thead><tbody>'
+        + rows.map(function (r) { return '<tr><td><b>' + r.rank + '</b></td><td><b>' + esc(partnerName(r.code)) + '</b><small>' + esc(r.code || '') + '</small></td><td class="num"><b>' + r.points + '</b></td><td class="num">' + r.referrals + '</td><td class="num">' + r.funded_deals + '</td><td class="num">' + money(r.funded_amt) + '</td><td class="num">' + r.recruits + '</td></tr>'; }).join('') + '</tbody></table></div>')
+      + (A.month !== cur && rows ? (win ? '<p class="sub">Winner: <b>' + esc(partnerName(win.partner_code)) + '</b>' + (win.prize ? ' · ' + esc(win.prize) : '') + ' <button class="link" data-a="del-winner" data-m="' + esc(A.month) + '">Undo</button></p>' : top ? '<div><button class="btn primary" data-a="set-winner" data-code="' + esc(top.code) + '">Record ' + esc(partnerName(top.code)) + ' as ' + esc(monthLabel(A.month)) + ' winner</button></div>' : '') : '')
+      + '<p class="sub">Points each month: 1 per client referred (not counted if closed before an agreement or application), 5 per client funded, 1 per $10,000 funded, and 3 per recruited affiliate whose first client comes in. Ties go to more funding, then more referrals. Affiliates see names and points, not dollar amounts.</p></section>';
+    var settings = '<section class="card"><h2>Monthly prize</h2><p class="sub">' + (live ? '<span class="pill good">Showing to affiliates</span>' : '<span class="pill mute">Not showing yet</span>') + ' ' + act + ' active affiliate' + (act === 1 ? '' : 's') + '. Affiliates see the prize once there are ' + min + ' or more and a prize is set below. Until then they see the leaderboard and a note that the prize unlocks at ' + min + '.</p>'
+      + '<form class="fields" id="f-prize"><div class="field full"><label for="pz">Prize for the top affiliate each month</label><input id="pz" name="prize" maxlength="200" value="' + esc(prize) + '" placeholder="Example: $500 bonus and a feature in Partner news"></div>'
+      + '<div class="field"><label for="pm">Affiliates needed first</label><input id="pm" name="min" type="number" min="1" max="1000" value="' + min + '"></div><div class="field" style="justify-content:flex-end"><button class="btn primary">Save prize</button></div></form></section>';
+    var hist = '<section class="card"><h2>Past winners</h2>' + (S.winners.length ? S.winners.map(function (w) { return '<div class="q"><span><b>' + esc(partnerName(w.partner_code)) + '</b><small>' + esc(monthLabel(String(w.month).slice(0, 10))) + (w.prize ? ' · ' + esc(w.prize) : '') + '</small></span></div>'; }).join('') : '<p class="empty">No winners recorded yet.</p>') + '</section>';
+    return board + '<div class="cols">' + settings + hist + '</div>';
+  }
+
   /* ---------- Forms ---------- */
   function openPartner() {
     modal.innerHTML = '<form class="dlg" id="f-partner"><div class="head"><h2>Add partner</h2><button type="button" class="btn sm" data-a="close">Close</button></div><div class="fields">'
@@ -292,7 +528,7 @@
   function openClient() {
     modal.innerHTML = '<form class="dlg" id="f-client"><div class="head"><h2>Add client</h2><button type="button" class="btn sm" data-a="close">Close</button></div><div class="fields">'
       + [['first', 'First name'], ['last', 'Last name'], ['email', 'Email', 'email'], ['phone', 'Phone', 'tel']].map(function (x) { return '<div class="field"><label for="c-' + x[0] + '">' + x[1] + '</label><input id="c-' + x[0] + '" name="' + x[0] + '" type="' + (x[2] || 'text') + '" required></div>'; }).join('')
-      + '<div class="field full"><label for="c-company">Business name</label><input id="c-company" name="company" required></div><div class="field full"><label for="c-product">Product</label><select id="c-product" name="product">' + PRODUCTS.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('') + '</select></div></div><p class="err" id="a-err" hidden></p><button class="btn primary">Add client</button></form>';
+      + '<div class="field full"><label for="c-company">Business name</label><input id="c-company" name="company" required></div><div class="field full"><label for="c-product">Product</label><select id="c-product" name="product">' + productNames().map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select></div></div><p class="err" id="a-err" hidden></p><button class="btn primary">Add client</button></form>';
     modal.showModal();
   }
   function openApp(d, a) {
@@ -346,6 +582,8 @@
     else if (f.id === 'f-setup') { var em = f.email.value.trim().toLowerCase(); clientApi({ action: 'start', email: em }).then(function () { showCode(em); }).catch(function (x) { back(); err(x.message); }); }
     else if (f.id === 'f-code') { var email = f.getAttribute('data-email'), pw = f.password.value; clientApi({ action: 'verify', email: email, code: f.code.value.trim(), password: pw }).then(function () { return sb.auth.signInWithPassword({ email: email, password: pw }); }).then(function (r) { if (r.error) throw r.error; return enter(); }).catch(function (x) { back(); err(x.message); }); }
     else if (f.id === 'f-app') { back(); saveApp(f); }
+    else if (f.id === 'f-product') { back(); saveProduct(f); }
+    else if (f.id === 'f-prize') { var mn = Math.max(1, Math.round(+f.min.value) || 10), now = new Date().toISOString(); sb.from('program_settings').upsert([{ key: 'prize_text', value: f.prize.value.trim(), updated_at: now }, { key: 'prize_min_affiliates', value: String(mn), updated_at: now }]).then(function (r) { back(); if (r.error) toast('That did not save.'); else { toast('Prize saved'); refresh(); } }); }
     else if (f.id === 'f-client') { submitLead('deal', '', { first: f.first.value.trim(), last: f.last.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), company: f.company.value.trim(), product: f.product.value }).then(function (j) { modal.close(); toast('Client added'); return load().then(function () { location.hash = '#deal/' + j.deal.id; render(); }); }).catch(function (x) { back(); aerr(x.message); }); }
     else if (f.id === 'f-partner') { sb.auth.getSession().then(function (s) { return submitLead('team_partner', f.ref.value, { first: f.first.value.trim(), last: f.last.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), company: f.company.value.trim(), title: f.title.value.trim(), send: f.send.checked }, s.data.session.access_token); }).then(function (j) { modal.close(); toast(j.sent === false ? 'Partner added as ' + j.code + ', but the package did not send.' : 'Partner added as ' + j.code); return refresh(); }).catch(function (x) { back(); aerr(x.message); }); }
     else if (f.id === 'f-reply') sb.rpc('team_send_message', { p_deal: d.id, p_text: f.text.value.trim() }).then(function (r) { back(); if (r.error) toast('That did not send.'); else { toast('Reply sent. The client was emailed.'); refresh(); } });
@@ -362,8 +600,22 @@
     else if (t.getAttribute('data-open')) location.hash = '#deal/' + t.getAttribute('data-open');
     else if (a === 'close') modal.close();
     else if (a === 'add-client') openClient();
+    else if (a === 'add-product') openProduct();
+    else if (a === 'edit-product') openProduct(S.products.filter(function (x) { return String(x.id) === t.getAttribute('data-id'); })[0]);
+    else if (a === 'del-product') {
+      var pr = S.products.filter(function (x) { return String(x.id) === t.getAttribute('data-id'); })[0];
+      if (productDeals(pr).length) return aerr('Clients use this product, so it can\'t be deleted. Untick Live to hide it instead.');
+      if (!window.confirm('Delete ' + pr.name + '?')) return;
+      sb.from('product_partners').delete().eq('product_id', pr.id).then(function () { return sb.from('products').delete().eq('id', pr.id); }).then(function (r) { if (r.error) aerr('That did not delete.'); else { modal.close(); toast('Product deleted'); refresh(); } });
+    }
+    else if (a === 'inc-partner') { A.partner = t.getAttribute('data-code'); A.product = ''; A.status = ''; setRange('all'); location.hash = '#admin/income'; }
+    else if (a === 'i-reset') { A.partner = 'aff'; A.product = ''; A.status = ''; setRange('month'); render(); }
+    else if (a === 'csv-fees') exportFees();
+    else if (a === 'csv-funds') exportFunds();
+    else if (a === 'set-winner') { if (!window.confirm('Record ' + partnerName(t.getAttribute('data-code')) + ' as the ' + monthLabel(A.month) + ' winner?')) return; sb.from('program_winners').insert({ month: A.month, partner_code: t.getAttribute('data-code'), prize: S.settings.prize_text || null }).then(function (r) { if (r.error) toast('That did not save.'); else { toast('Winner recorded'); refresh(); } }); }
+    else if (a === 'del-winner') { if (!window.confirm('Remove the winner for ' + monthLabel(t.getAttribute('data-m')) + '?')) return; sb.from('program_winners').delete().eq('month', t.getAttribute('data-m')).then(function (r) { if (r.error) toast('That did not save.'); else refresh(); }); }
     else if (a === 'add-partner') openPartner();
-    else if (a === 'hv') sb.from('partners').update({ high_volume: t.checked }).eq('id', t.getAttribute('data-id')).then(function (r) { if (r.error) toast('That did not save.'); else { toast(t.checked ? 'Now at 50% on fees collected from here on' : 'Now at 30% on fees collected from here on'); refresh(); } });
+    else if (a === 'hv') sb.from('partners').update({ high_volume: t.checked }).eq('id', t.getAttribute('data-id')).then(function (r) { if (r.error) toast('That did not save.'); else { toast(t.checked ? 'Now on the high-volume rate (50% on most products) for fees collected from here on' : 'Now on the standard rate (30% on most products) for fees collected from here on'); refresh(); } });
     else if (a === 'resend-client' || a === 'resend-partner') {
       var who = a === 'resend-client' ? 'client' : 'partner', rid = who === 'client' ? d.id : t.getAttribute('data-id');
       if (!window.confirm(who === 'client' ? 'Email the Client Packet to ' + d.email + ' again?' : 'Email the Partner Package to this partner again?')) return;
@@ -390,6 +642,12 @@
     var t = e.target, d = currentDeal();
     if (t.id === 'f-stage') { filter.stage = t.value; document.getElementById('deal-table').innerHTML = ''; render(); document.getElementById('f-stage').value = filter.stage; }
     else if (t.id === 'st') { var st = +t.value, patch = { stage: st }; if (st === 10 && !d.funded_date) patch.funded_date = new Date().toISOString(); sb.from('deals').update(patch).eq('id', d.id).then(function (r) { if (r.error) { toast('That did not save. Please try again.'); return; } toast('Stage updated'); refresh(); return sb.auth.getSession().then(function (s) { return clientApi({ action: 'stage', deal: d.id }, s.data.session.access_token); }).catch(function () { toast('Saved here, but GHL did not update. Please move it there too.'); }); }); }
+    else if (t.id === 'i-range') { setRange(t.value); render(); }
+    else if (t.id === 'i-from' || t.id === 'i-to') { A[t.id === 'i-from' ? 'from' : 'to'] = t.value; A.range = 'custom'; render(); }
+    else if (t.id === 'i-partner') { A.partner = t.value; render(); }
+    else if (t.id === 'i-product') { A.product = t.value; render(); }
+    else if (t.id === 'i-status') { A.status = t.value; render(); }
+    else if (t.id === 'b-month') { A.month = t.value; render(); }
     else if (t.id === 'lr') saveDeal(d, { loss_reason: t.value }, 'Saved');
     else if (t.id === 'cn') saveDeal(d, { client_note: t.value }, 'Client message saved');
     else if (t.id === 'fp') saveDeal(d, { fee_pct: +String(t.value).replace(/[^0-9.]/g, '') || 0 }, 'Fee updated');
@@ -403,7 +661,7 @@
   setInterval(function () {
     if (!S.me || document.hidden || modal.open) return;
     var el = document.activeElement; if (el && /INPUT|SELECT|TEXTAREA/.test(el.tagName)) return;
-    load().then(function () { if (JSON.stringify([S.deals, S.apps, S.pays, S.partners, S.news, S.messages]) !== snap) { render(); var fs = document.getElementById('f-stage'); if (fs) fs.value = filter.stage; } }).catch(function () {});
+    load().then(function () { if (JSON.stringify([S.deals, S.apps, S.pays, S.partners, S.news, S.messages, S.products, S.productPartners, S.settings, S.winners]) !== snap) { render(); var fs = document.getElementById('f-stage'); if (fs) fs.value = filter.stage; } }).catch(function () {});
   }, 30000);
   sb.auth.getSession().then(function (r) { if (r.data.session) return enter(); showLogin(); }).catch(function () { showLogin(); });
 })();

@@ -468,6 +468,19 @@
     }, failed);
   });
   }
+  /* The product list comes from Admin in the Team Desk, so new or hidden products show up here without a code change. */
+  var startNow = start;
+  start = function () {
+    return fetch(SB_URL + '/rest/v1/products?select=name,about&active=eq.true&order=sort,name', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (list) {
+        if (!list || !list.length) return;
+        var old = {}; PRODUCTS.forEach(function (x) { old[x.name] = x; });
+        PRODUCTS.length = 0; list.forEach(function (x) { PRODUCTS.push(old[x.name] || { name: x.name, about: x.about || '', min: null }); });
+        if (!old['Unsure, please advise'] || !PRODUCTS.some(function (x) { return x.name === 'Unsure, please advise'; })) PRODUCTS.push({ name: 'Unsure, please advise', about: '', min: null });
+      }, function () {})
+      .then(startNow);
+  };
   if (ref) {
     fetch(SB_URL + '/rest/v1/rpc/public_site', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, body: JSON.stringify({ p_code: ref }) })
       .then(function (r) { return r.ok ? r.json() : null; })

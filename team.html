@@ -567,7 +567,7 @@
           + (mode !== 'live' ? '<p class="sub">Marketing is not live, so none of these will send.</p>' : M.plan.inWindow ? '' : '<p class="sub">Outside sending hours. These go out from 10am Eastern, Monday to Saturday.</p>'))
       + '</section>';
     var groups = {}; (M.preview || []).forEach(function (m) { (groups[m.audience] = groups[m.audience] || []).push(m); });
-    var msgs = '<section class="card"><div class="head"><h2>Messages</h2><button class="btn sm" data-a="mkt-test-all"' + (M.busy || !st || !st.token || !test ? ' disabled' : '') + '>' + (M.busy === 'all' ? 'Sending…' : 'Send all as tests') + '</button></div>'
+    var msgs = '<section class="card"><div class="head"><h2>Messages</h2><button class="btn sm" data-a="mkt-test-all"' + (M.busy || !st || !st.token || !test ? ' disabled' : '') + '>' + (M.busy === 'all' ? 'Sending…' : 'Send all as tests') + '</button></div>' + (M.progress ? '<p class="pill warn">' + esc(M.progress) + '</p>' : '')
       + '<p class="sub">Shown with sample details. Test sends go to the test contact with [TEST] in front' + (!test ? '. Add a test contact above first.' : '.') + '</p>'
       + (!M.preview ? '<p class="empty">Loading…</p>' : Object.keys(groups).map(function (g) {
         return '<h3>' + esc(AUD[g] || g) + '</h3>' + groups[g].map(function (m) { var id = g + ':' + m.key, on = M.open === id;
@@ -690,9 +690,16 @@
     else if (a === 'mkt-plan') { M.busy = 'plan'; render(); mktApi({ action: 'plan' }).then(function (j) { M.plan = j; }, function (x) { toast(x.message); }).then(function () { M.busy = ''; render(); }); }
     else if (a === 'mkt-test-all' || a === 'mkt-test-one') {
       var one = a === 'mkt-test-one' ? t.getAttribute('data-k') : '';
-      if (!one && !window.confirm('Send every message to the test contact? That is about 30 emails and texts.')) return;
-      M.busy = one ? 'one' : 'all'; render();
-      mktApi({ action: 'send_tests', key: one }).then(function (j) { toast(j.errors && j.errors.length ? j.sent + ' sent, ' + j.errors.length + ' failed: ' + j.errors[0] : (j.sent === 1 ? 'Test sent' : j.sent + ' tests sent')); }, function (x) { toast(x.message); }).then(function () { M.busy = ''; render(); });
+      if (!one && !window.confirm('Send every message to the test contact? That is about 30 emails and texts, sent 8 at a time over a few minutes. Texts only arrive if the test contact has a phone number.')) return;
+      M.busy = one ? 'one' : 'all'; M.sentN = 0; M.errs = []; render();
+      /* GHL caps how many messages one contact gets in a short window, so tests go out 8 at a time, a minute apart. */
+      var step = function (from) {
+        return mktApi({ action: 'send_tests', key: one, from: from }).then(function (j) {
+          M.sentN += j.sent; M.errs = M.errs.concat(j.errors || []);
+          if (j.next < j.total) { M.progress = M.sentN + ' of ' + j.total + ' sent. Next batch in a minute…'; render(); return new Promise(function (r) { setTimeout(r, 60000); }).then(function () { return step(j.next); }); }
+        });
+      };
+      step(0).then(function () { toast(M.errs.length ? M.sentN + ' sent, ' + M.errs.length + ' failed: ' + M.errs[0] : (M.sentN === 1 ? 'Test sent' : 'All ' + M.sentN + ' tests sent')); }, function (x) { toast(x.message); }).then(function () { M.busy = ''; M.progress = ''; render(); });
     }
     else if (a === 'mkt-on') sb.from('partners').update({ mkt_off: !t.checked }).eq('id', t.getAttribute('data-id')).then(function (r) { if (r.error) toast('That did not save.'); else { toast(t.checked ? 'They will get program emails and texts' : 'No more program emails or texts for them'); refresh(); } });
     else if (a === 'hv') sb.from('partners').update({ high_volume: t.checked }).eq('id', t.getAttribute('data-id')).then(function (r) { if (r.error) toast('That did not save.'); else { toast(t.checked ? 'Now on the high-volume rate (50% on most products) for fees collected from here on' : 'Now on the standard rate (30% on most products) for fees collected from here on'); refresh(); } });

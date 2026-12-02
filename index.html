@@ -133,6 +133,15 @@
   .pill.bad { background: var(--bad-soft); color: var(--bad); }
   .pill.warn { background: var(--warn-soft); color: var(--warn); }
   .pill.plain { background: var(--soft); color: var(--muted); }
+  .board tr.me td { background: var(--brand-soft); } .board tr.me td .main { color: var(--brand-dark); }
+  .board td.rank { width: 56px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; } .board tbody tr { cursor: default; }
+  .medal { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--soft); font-weight: 800; font-size: 14px; }
+  .medal.m1 { background: #FCE9A8; color: #7A5800; } .medal.m2 { background: #E4E8EF; color: #3D4657; } .medal.m3 { background: #F6D9C2; color: #7A3E12; }
+  .prize { background: var(--ink); color: var(--white); border-color: var(--ink); } .prize h2, .prize b { color: var(--white); } .prize p { color: #C9D2E3; }
+  .prize .link-row { border-top: 0; padding-bottom: 0; } .prize .link-row label { color: var(--white); }
+  .meter { height: 10px; background: var(--soft); border-radius: 6px; overflow: hidden; } .prize .meter { background: rgba(255,255,255,.15); } .meter i { display: block; height: 100%; background: var(--brand); border-radius: 6px; min-width: 2px; }
+  .pts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .pts div { background: var(--soft); border-radius: 10px; padding: 10px 12px; } .pts span { display: block; font-size: 13px; color: var(--muted); font-weight: 600; } .pts b { font-size: 22px; font-weight: 800; color: var(--ink); }
+  @media (max-width: 640px) { .pts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
   .empty h3 { margin-bottom: 6px; }
 
@@ -295,7 +304,7 @@
   var ICON = {
     home: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>', deals: '<path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18"/>', partners: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M18 15c2.5.6 4 2.5 4 6"/>',
     training: '<path d="M2 8l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5"/>', resources: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>', account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
-    website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', copy: '<path d="M9 9h11v11H9zM5 15H4V4h11v1"/>'
+    website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', copy: '<path d="M9 9h11v11H9zM5 15H4V4h11v1"/>', leaderboard: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/>'
   };
   function icon(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[n] + '</svg>'; }
 
@@ -361,7 +370,7 @@
 
   /* ---------- Live data ---------- */
   function mapDeal(r) {
-    return { id: r.id, created: r.created_at, first: r.first || '', last: r.last || '', email: r.email || '', phone: r.phone || '', mobile: r.mobile || '', company: r.company || '', score: r.score || '', industry: r.industry || '', tib: r.tib || '', sales: r.sales || '', product: r.product || '', partnerId: r.partner_ref || '', refId: r.ref_id || '', stage: r.stage, lossReason: r.loss_reason || '', items: r.items || [], notes: r.notes || [], fundedAmt: +r.funded_amt || 0, fundedDate: r.funded_date || '', commission: +r.commission || 0, paidDate: r.paid_date || '', via: '', feePct: r.fee_pct == null ? 10 : +r.fee_pct, clientNote: r.client_note || '', signedAt: r.agreement_signed_at || '' };
+    return { id: r.id, created: r.created_at, first: r.first || '', last: r.last || '', email: r.email || '', phone: r.phone || '', mobile: r.mobile || '', company: r.company || '', score: r.score || '', industry: r.industry || '', tib: r.tib || '', sales: r.sales || '', product: r.product || '', partnerId: r.partner_ref || '', refId: r.ref_id || '', stage: r.stage, lossReason: r.loss_reason || '', items: r.items || [], notes: r.notes || [], fundedAmt: +r.funded_amt || 0, fundedDate: r.funded_date || '', commission: +r.commission || 0, paidDate: r.paid_date || '', via: '', feePct: r.fee_pct == null ? 10 : +r.fee_pct, payoutPct: r.payout_pct, hvPct: r.hv_payout_pct, clientNote: r.client_note || '', signedAt: r.agreement_signed_at || '' };
   }
   /* Saves go to the server; if the login has lapsed, say so plainly instead of a vague failure. */
   function push(fn) { if (LIVE) sb.auth.getSession().then(function (s) { if (!s.data.session) { toast('You were logged out, so that did not save. Please refresh and log in again.'); return; } return Promise.resolve(fn()).then(function (r) { if (r && r.error) throw r.error; }).catch(function (e) { toast(e && (e.status === 401 || /jwt/i.test(e.message || '')) ? 'You were logged out, so that did not save. Please refresh and log in again.' : 'That did not save. Please try again.'); }); }); }
@@ -375,7 +384,10 @@
         sb.rpc('network_partners'), sb.rpc('network_deals'),
         sb.from('partner_invites').select('*').order('created_at', { ascending: false }),
         sb.from('news').select('*').order('created_at'),
-        sb.rpc('partner_funding')
+        sb.rpc('partner_funding'),
+        sb.rpc('products_for', {}),
+        sb.rpc('program_leaderboard', {}),
+        sb.from('program_settings').select('*')
       ]);
     }).then(function (x) {
       if (x[0].error) { if (x[0].error.code === 'PGRST116') { location.replace('client.html'); return new Promise(function () {}); } throw x[0].error; }
@@ -383,7 +395,7 @@
       var net = (x[3].data || []).map(function (r) { return { id: 'n' + r.id, network: true, created: r.created_at, first: '', last: '', email: '', phone: '', mobile: '', company: r.company || '', score: '', industry: '', tib: '', sales: '', product: r.product || '', partnerId: '', refId: '', stage: r.stage, lossReason: '', items: [], notes: [], fundedAmt: +r.funded_amt || 0, fundedDate: '', commission: +r.override_amt || 0, via: r.partner_name || '' }; });
       var i = 0;
       state = {
-        sample: false, funding: x[6].data || [],
+        sample: false, funding: x[6].data || [], products: x[7].data || [], board: { cur: x[8].data || [] }, settings: (x[9].data || []).reduce(function (o, r) { o[r.key] = r.value; return o; }, {}),
         profile: { first: me.first || '', last: me.last || '', email: me.email || '', phone: me.phone || '', company: me.company || '', code: me.code, high: !!me.high_volume },
         site: Object.assign(defaultSite(), me.site || {}), done: me.done || [],
         news: (x[5].data || []).map(function (n) { return { at: n.created_at, text: n.text, author: n.author || '' }; }),
@@ -418,9 +430,9 @@
   function enter() { return loadAll().then(function () { hideLogin(); render(); }); }
 
   /* ---------- Page shell ---------- */
-  var NAV = [['home', 'Home'], ['deals', 'My Deals'], ['partners', 'My Partners'], ['website', 'My Website'], ['training', 'Training'], ['resources', 'Resources'], ['account', 'Account']];
+  var NAV = [['home', 'Home'], ['deals', 'My Deals'], ['partners', 'My Partners'], ['leaderboard', 'Leaderboard'], ['website', 'My Website'], ['training', 'Training'], ['resources', 'Resources'], ['account', 'Account']];
   var TABS = ['home', 'deals', 'partners', 'resources', 'account'];
-  function route() { var r = (location.hash || '#home').slice(1).split('?')[0]; return ['home', 'deals', 'partners', 'website', 'training', 'resources', 'collateral', 'emails', 'social', 'guide', 'qualifier', 'account'].indexOf(r) > -1 ? r : 'home'; }
+  function route() { var r = (location.hash || '#home').slice(1).split('?')[0]; return ['home', 'deals', 'partners', 'leaderboard', 'website', 'training', 'resources', 'collateral', 'emails', 'social', 'guide', 'qualifier', 'account'].indexOf(r) > -1 ? r : 'home'; }
   function navOn(r) { return ['guide', 'qualifier', 'collateral', 'emails', 'social'].indexOf(r) > -1 ? 'resources' : r; }
   function renderNav() {
     var on = navOn(route());
@@ -456,9 +468,16 @@
     return d.getFullYear() === last.getFullYear() && d.getMonth() === last.getMonth();
   }
   var PERIODS = [['month', 'This month'], ['last', 'Last month'], ['year', 'Year to date'], ['all', 'All time']];
-  function myRate() { return state.profile.high ? 50 : 30; }
+  function nz(v, d) { return v === null || v === undefined || v === '' || isNaN(+v) ? d : +v; }
+  /* Rates are set per product and lock on each client when they come in. */
+  function myProducts() { return (state.products || []).length ? state.products : PRODUCTS.map(function (p) { return { name: p.name, about: p.about, fee_pct: 10, payout_pct: 30, hv_payout_pct: 50, override_pct: 2.5 }; }); }
+  function mostCommon(list, d) { var c = {}, best = d, n = 0; list.forEach(function (v) { c[v] = (c[v] || 0) + 1; if (c[v] > n) { n = c[v]; best = v; } }); return best; }
+  function rateFor(k, d) { return mostCommon(myProducts().filter(function (p) { return p.name.indexOf('Unsure') !== 0; }).map(function (p) { return +p[k]; }), d); }
+  function myRate() { return state.profile.high ? rateFor('hv_payout_pct', 50) : rateFor('payout_pct', 30); }
+  function ratesVary() { var k = state.profile.high ? 'hv_payout_pct' : 'payout_pct'; return myProducts().some(function (p) { return +p[k] !== myRate(); }); }
+  function dealRate(d) { return state.profile.high ? nz(d.hvPct, 50) : nz(d.payoutPct, 30); }
   /* Estimate on accepted offers, less what is already earned. Final once the fee is collected. */
-  function estCommission(d) { if (d.via || d.network) return 0; var acc = partnerRounds(d).reduce(function (t, r) { return t + r.accepted; }, 0), pct = d.feePct == null ? 10 : d.feePct; return Math.max(0, Math.round(acc * pct / 100 * myRate() / 100 - (d.commission || 0))); }
+  function estCommission(d) { if (d.via || d.network) return 0; var acc = partnerRounds(d).reduce(function (t, r) { return t + r.accepted; }, 0), pct = d.feePct == null ? 10 : d.feePct; return Math.max(0, Math.round(acc * pct / 100 * dealRate(d) / 100 - (d.commission || 0))); }
   function dealTotal(d) { var rows = partnerRounds(d); return rows.length ? rows.reduce(function (t, r) { return t + r.accepted; }, 0) : (d.fundedAmt || 0); }
   function homePage() {
     var mine = state.deals.filter(function (d) { return !d.network; });
@@ -477,7 +496,7 @@
       + (recent.length ? '<div class="lead-list">' + recent.map(function (d) { var t = dealTotal(d); return '<button class="lead-row" data-act="open-deal" data-id="' + d.id + '"><span><b>' + esc(d.company) + '</b><small>' + esc(d.product || '') + '</small></span><span class="lead-r">' + (t ? '<b>' + money(t) + '</b>' : '') + stagePill(d) + '</span></button>'; }).join('') + '</div>' : '<p style="color:var(--muted)">No leads yet. Add your first one, or share your link.</p><button class="btn primary" style="align-self:flex-start;margin-top:12px" data-act="add-lead">' + icon('plus') + 'Add a lead</button>')
       + '</section></div><div class="stack">'
       + '<section class="card"><div class="card-head"><h2>Your link</h2></div>' + linkRow('Send business owners here', L.biz, 'l-biz') + '</section>'
-      + packageCard() + levelCard() + newsCard()
+      + packageCard() + boardCard() + levelCard() + newsCard()
       + '<section class="card"><h2>Your network</h2><p style="margin-top:6px"><b style="color:var(--ink)">' + signed + '</b> signed partner' + (signed === 1 ? '' : 's') + '. You earn an override when they get a client funded.</p>' + linkRow('Invite other partners here', L.partner, 'l-partner') + '</section>'
       + '</div></div>';
   }
@@ -491,9 +510,9 @@
   }
   function levelCard() {
     var r = myRate();
-    return '<section class="card form-sec"><div class="card-head" style="margin:0"><h2>Your commission rate</h2><span class="pill ' + (r === 50 ? 'good' : '') + '">' + r + '%</span></div>'
-      + '<p>You earn ' + r + '% of the fee we collect on each client you refer.</p>'
-      + (r === 50 ? '<p style="color:var(--muted);font-size:15px">You are approved as a high volume partner.</p>' : '<p style="color:var(--muted);font-size:15px">High volume partners approved by our team earn 50%.</p>') + '</section>';
+    return '<section class="card form-sec"><div class="card-head" style="margin:0"><h2>Your commission rate</h2><span class="pill ' + (state.profile.high ? 'good' : '') + '">' + r + '%</span></div>'
+      + '<p>You earn ' + r + '% of the fee we collect on each client you refer' + (ratesVary() ? ' on most products. <a href="#account">See your rate on each product</a>.' : '.') + '</p>'
+      + (state.profile.high ? '<p style="color:var(--muted);font-size:15px">You are approved as a high volume partner.</p>' : '<p style="color:var(--muted);font-size:15px">Fund 10 or more clients in a month and our team moves you to the high volume rate: ' + rateFor('hv_payout_pct', 50) + '%.</p>') + '</section>';
   }
   function newsCard() { if (!state.news.length) return ''; return '<section class="card form-sec"><h2>News</h2>' + state.news.slice().reverse().map(function (n) { return '<div class="note" style="border-top:0;padding-top:0">' + esc(n.text) + '<small>' + (n.author ? 'From ' + esc(n.author) + ' · ' : '') + date(n.at) + '</small></div>'; }).join('') + '</section>'; }
   function linkRow(label, url, id) {
@@ -593,7 +612,7 @@
   function fundBox(d) {
     var rows = partnerRounds(d); if (!rows.length) return '';
     var total = rows.reduce(function (t, r) { return t + r.accepted; }, 0);
-    return '<h3>Funding so far</h3><div class="kv">' + (estCommission(d) ? '<div><span>Estimated commission (' + myRate() + '% of the fee, final when we collect it)</span><b>' + money(estCommission(d)) + '</b></div>' : '') + rows.map(function (r) { return '<div><span>Round ' + r.round + '</span><b>' + money(r.accepted) + '</b></div>'; }).join('') + '<div><span>Total</span><b style="font-size:24px;font-weight:800">' + money(total) + '</b></div></div>';
+    return '<h3>Funding so far</h3><div class="kv">' + (estCommission(d) ? '<div><span>Estimated commission (' + dealRate(d) + '% of the fee, final when we collect it)</span><b>' + money(estCommission(d)) + '</b></div>' : '') + rows.map(function (r) { return '<div><span>Round ' + r.round + '</span><b>' + money(r.accepted) + '</b></div>'; }).join('') + '<div><span>Total</span><b style="font-size:24px;font-weight:800">' + money(total) + '</b></div></div>';
   }
   function currentDeal() { var id = $('#drawer').getAttribute('data-id'); return state.deals.filter(function (x) { return String(x.id) === id; })[0]; }
 
@@ -608,7 +627,7 @@
       + '<div class="field full" data-f="company"><label for="f-company">Business name <span class="req">*</span></label><input id="f-company" name="company" autocomplete="organization"><span class="err">Enter the business name.</span></div>'
       + '</div><div class="note-warn" id="dupe" hidden></div></div>'
       + '<div class="form-sec"><h3>What do they need?</h3><div class="fields">'
-      + '<div class="field full"><label for="f-product">Product requested</label><select id="f-product" name="product">' + options(PRODUCTS.map(function (p) { return p.name; }), pre.product || 'Unsure, please advise') + '</select></div>'
+      + '<div class="field full"><label for="f-product">Product requested</label><select id="f-product" name="product">' + options(leadProducts(), pre.product || 'Unsure, please advise') + '</select></div>'
       + sel('sales', 'Monthly sales', SALES, true, pre.sales) + sel('score', 'Credit score', SCORES, false, pre.score) + sel('tib', 'Time in business', TIB, false, pre.tib)
       + '<div class="field"><label for="f-industry">Industry</label><input id="f-industry" name="industry" list="industries" placeholder="Start typing"><datalist id="industries">' + INDUSTRIES.map(function (i) { return '<option value="' + esc(i) + '">'; }).join('') + '</datalist></div>'
       + '</div></div>'
@@ -673,7 +692,7 @@
   function L(id, title, body) { return { id: id, title: title, body: body }; }
   var COURSE = [
     { title: 'Start here', lessons: [
-      L('s2', 'How you get paid', '<p>You earn a share of the fee we collect when a client you referred gets funded.</p><ul><li><b>Standard rate:</b> 30% of the fee.</li><li><b>High volume rate:</b> 50% of the fee, for partners approved by our team.</li><li><b>Override:</b> 2.5% of the fee on funded deals from partners you bring in.</li></ul><p>When a client accepts an offer, you see an estimate in your portal. It becomes final when we collect the fee.</p><p>We usually collect a success fee from the client after funding. Sometimes a lender partner pays us instead, and we will tell you when that happens.</p>'),
+      L('s2', 'How you get paid', '<p>You earn a share of the fee we collect when a client you referred gets funded.</p><ul><li><b>Standard rate:</b> 30% of the fee on most products. Your rate on each product is in Account.</li><li><b>High volume rate:</b> 50% of the fee on most products, for partners who fund 10 or more clients in a month.</li><li><b>Override:</b> 2.5% of the fee on funded deals from partners you bring in.</li></ul><p>Your rate locks on each client when you send them in, so a later change never lowers what a client already in progress pays you.</p><p>When a client accepts an offer, you see an estimate in your portal. It becomes final when we collect the fee.</p><p>We usually collect a success fee from the client after funding. Sometimes a lender partner pays us instead, and we will tell you when that happens.</p>'),
       L('s1', 'How to use your portal', '<ol><li><b>Home</b> shows your earnings, open deals and anything we need from you.</li><li><b>My Deals</b> lists every client you referred. Click one to see its stage, notes and what is missing.</li><li><b>My Partners</b> tracks people you bring into the program and the deals they send.</li><li><b>My Website</b> gives you your own pages to share, and lets you add your logo and phone number.</li><li><b>Resources</b> has flyers, emails, social posts, the product guide and the deal qualifier.</li></ol>')
     ] },
     { title: 'Module 1: Funding basics', lessons: [
@@ -925,6 +944,55 @@
     openLead({ sales: SALES[sales], score: SCORES[score], tib: TIB[tib], product: (suggest(a)[0] || { name: 'Unsure, please advise' }).name });
   }
 
+  /* ---------- Leaderboard ---------- */
+  function leadProducts() { var n = myProducts().map(function (p) { return p.name; }); if (n.indexOf('Unsure, please advise') < 0) n.push('Unsure, please advise'); return n; }
+  function rateTable() {
+    var hi = state.profile.high, list = myProducts().filter(function (p) { return p.name.indexOf('Unsure') !== 0; });
+    return '<div class="tbl" style="border:0"><table><thead><tr><th>Product</th><th class="num">You earn</th><th class="num">On $50,000 funded</th></tr></thead><tbody>' + list.map(function (p) {
+      var r = hi ? +p.hv_payout_pct : +p.payout_pct; return '<tr style="cursor:default"><td>' + esc(p.name) + '</td><td class="num"><b>' + r + '%</b> of our fee</td><td class="num">' + money(50000 * (+p.fee_pct) / 100 * r / 100) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function boardState() { state.board = state.board || { cur: [] }; return state.board; }
+  function prizeInfo() {
+    var b = boardState(), st = state.settings || {}, min = +(st.prize_min_affiliates || 10), n = b.cur.length;
+    return { min: min, n: n, text: st.prize_text || '', live: !!st.prize_text && n >= min };
+  }
+  function monthEnd() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth() + 1, 0).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); }
+  function meRow(rows) { return (rows || []).filter(function (r) { return r.is_me; })[0]; }
+  function boardCard() {
+    var b = boardState(), me = meRow(b.cur), P = prizeInfo(); if (!b.cur.length || !me) return '';
+    var ahead = me.rank > 1 ? b.cur[me.rank - 2] : null;
+    return '<section class="card form-sec"><div class="card-head" style="margin:0"><h2>This month\'s leaderboard</h2><span class="pill ' + (me.rank <= 3 && me.points > 0 ? 'good' : 'plain') + '">#' + me.rank + ' of ' + b.cur.length + '</span></div>'
+      + '<p><b style="color:var(--ink)">' + me.points + ' point' + (me.points === 1 ? '' : 's') + '</b> so far. ' + (me.points === 0 ? 'Send one client to get on the board.' : ahead ? (ahead.points - me.points + 1) + ' more to pass #' + ahead.rank + '.' : 'You are in first place.') + '</p>'
+      + (P.live ? '<p style="color:var(--muted);font-size:15px">This month\'s prize: <b style="color:var(--ink)">' + esc(P.text) + '</b></p>' : '<p style="color:var(--muted);font-size:15px">The monthly prize unlocks at ' + P.min + ' partners. ' + P.n + ' so far.</p>')
+      + '<a class="btn small" href="#leaderboard" style="align-self:flex-start">See the leaderboard</a></section>';
+  }
+  function leaderboardPage() {
+    var b = boardState(), last = ui.boardMonth === 'last', rows = last ? b.last : b.cur, P = prizeInfo();
+    if (last && !rows && LIVE) { var n = new Date(), lm = new Date(n.getFullYear(), n.getMonth() - 1, 1); sb.rpc('program_leaderboard', { p_month: lm.getFullYear() + '-' + (lm.getMonth() < 9 ? '0' : '') + (lm.getMonth() + 1) + '-01' }).then(function (r) { b.last = r.data || []; if (route() === 'leaderboard') rerenderKeep(); }); }
+    var me = meRow(rows), ahead = me && me.rank > 1 ? rows[me.rank - 2] : null;
+    var prize = P.live
+      ? '<section class="card form-sec prize"><span class="pill good" style="align-self:flex-start">Monthly prize</span><h2 style="font-size:26px">' + esc(P.text) + '</h2><p>Whoever is #1 when the month ends on ' + monthEnd() + ' wins it. The board resets on the 1st, so everyone starts even.</p></section>'
+      : '<section class="card form-sec prize"><span class="pill plain" style="align-self:flex-start">Coming soon</span><h2>A monthly prize for the top partner</h2><p>It unlocks once ' + P.min + ' partners are in the program. ' + P.n + ' of ' + P.min + ' so far. Bring in partners with your invite link to unlock it sooner, and you earn 3 points for each one whose first client comes in.</p><div class="meter"><i style="width:' + Math.min(100, Math.round(P.n / P.min * 100)) + '%"></i></div>' + linkRow('Your invite link', links().partner, 'lb-partner') + '</section>';
+    var mine = '';
+    if (me) {
+      var bonus = me.points - me.referrals - 5 * me.funded_deals - 3 * me.recruits;
+      mine = '<section class="card form-sec"><div class="card-head" style="margin:0"><h2>' + (last ? 'Your month' : 'Your month so far') + '</h2><span class="pill ' + (me.rank <= 3 && me.points > 0 ? 'good' : 'plain') + '">#' + me.rank + ' of ' + rows.length + '</span></div>'
+        + '<div class="pts"><div><span>Points</span><b>' + me.points + '</b></div><div><span>Clients sent</span><b>' + me.referrals + '</b></div><div><span>Clients funded</span><b>' + me.funded_deals + '</b></div><div><span>Partners recruited</span><b>' + me.recruits + '</b></div></div>'
+        + (bonus > 0 ? '<p style="font-size:15px;color:var(--muted)">Includes ' + bonus + ' bonus point' + (bonus === 1 ? '' : 's') + ' for funding size.</p>' : '')
+        + (last ? '' : '<p>' + (me.points === 0 ? 'Send one client this month to get on the board.' : ahead ? 'You are <b style="color:var(--ink)">' + (ahead.points - me.points + 1) + ' point' + (ahead.points - me.points + 1 === 1 ? '' : 's') + '</b> from passing ' + esc(ahead.name) + ' for #' + ahead.rank + '. One more client sent is worth 1 point, and one funded is worth 5 or more.' : 'You are in first place. Keep sending clients to hold it.') + '</p>')
+        + (state.profile.high ? '' : '<div><p style="font-size:15px;margin-bottom:6px">High volume rate: <b style="color:var(--ink)">' + me.funded_deals + ' of 10</b> clients funded this month</p><div class="meter"><i style="width:' + Math.min(100, me.funded_deals * 10) + '%"></i></div></div>')
+        + '</section>';
+    }
+    var table = '<section class="card" style="padding:0"><div class="card-head" style="padding:18px 22px 0"><h2>' + (last ? 'Last month' : 'This month') + '</h2><div class="seg"><button data-act="board-month" data-v="cur" class="' + (last ? '' : 'on') + '">This month</button><button data-act="board-month" data-v="last" class="' + (last ? 'on' : '') + '">Last month</button></div></div>'
+      + (!rows ? '<p style="padding:0 22px 22px;color:var(--muted)">Loading…</p>' : !rows.length ? '<p style="padding:0 22px 22px;color:var(--muted)">No partners on the board yet.</p>' : '<div class="tbl board" style="border:0;border-radius:0"><table><thead><tr><th>Rank</th><th>Partner</th><th class="num">Points</th><th class="num">Sent</th><th class="num">Funded</th><th class="num">Recruited</th></tr></thead><tbody>'
+        + rows.map(function (r) { return '<tr class="' + (r.is_me ? 'me' : '') + '"><td class="rank">' + (r.rank <= 3 && r.points > 0 ? '<span class="medal m' + r.rank + '">' + r.rank + '</span>' : r.rank) + '</td><td><span class="main">' + esc(r.name) + (r.is_me ? ' (you)' : '') + '</span><span class="sub">Joined ' + date(r.joined) + '</span></td><td class="num"><b>' + r.points + '</b></td><td class="num">' + r.referrals + '</td><td class="num">' + r.funded_deals + '</td><td class="num">' + r.recruits + '</td></tr>'; }).join('')
+        + '</tbody></table></div>') + '</section>';
+    var how = '<section class="card form-sec"><h2>How points work</h2><ul style="margin:0;padding-left:20px"><li><b>1 point</b> for each client you send in.</li><li><b>5 points</b> for each client who gets funded.</li><li><b>1 bonus point</b> for every $10,000 funded.</li><li><b>3 points</b> for each partner you recruit, once their first client comes in.</li></ul><p style="color:var(--muted);font-size:15px">A client closed before they sign or send an application does not count. Ties go to the partner with more funding. The board resets on the 1st of each month (Eastern time). Only first names and points are shown, never clients or dollar amounts.</p></section>';
+    return '<div class="head"><div><h1>Leaderboard</h1><p>Who is sending the most this month. Everyone starts at zero on the 1st.</p></div><button class="btn primary" data-act="add-lead">' + icon('plus') + 'Add a lead</button></div>'
+      + prize + '<div class="grid home-cols"><div class="stack">' + table + '</div><div class="stack">' + mine + how + '</div></div>';
+  }
+
   /* ---------- Account ---------- */
   function accountPage() {
     var p = state.profile, L = links();
@@ -935,10 +1003,10 @@
       + '<div class="field full"><label for="a-company">Company</label><input id="a-company" name="company" value="' + esc(p.company) + '"></div>'
       + '</div><button class="btn primary" style="align-self:flex-start">Save changes</button></form>'
       + '<div class="stack"><section class="card"><div class="card-head"><h2>Your links</h2><span class="pill plain">Code ' + esc(p.code) + '</span></div>' + linkRow('Send business owners here', L.biz, 'al-biz') + linkRow('Invite other partners here', L.partner, 'al-partner') + '</section>'
-      + '<section class="card form-sec"><h2>How you get paid</h2><p>You earn <b>30%</b> of the fee we collect on each client you refer who gets funded. Partners approved by our team as high volume earn <b>50%</b>.</p><p>You also earn <b>2.5%</b> on funded deals from partners you bring in.</p><p>We usually collect a success fee from the client after funding. Sometimes a lender partner pays us instead, and we will tell you when that happens.</p><p><a href="' + SITE + '/terms-of-use" target="_blank" rel="noopener">Terms of use</a> · <a href="' + SITE + '/privacy-policy" target="_blank" rel="noopener">Privacy policy</a></p></section>'
+      + '<section class="card form-sec"><h2>How you get paid</h2><p>You earn a share of the fee we collect on each client you refer who gets funded. Your rate locks on each client when you send them in.</p>' + rateTable() + '<p>Partners who fund 10 or more clients in a month move to the high volume rate. You also earn an override on funded deals from partners you bring in.</p><p>We usually collect a success fee from the client after funding. Sometimes a lender partner pays us instead, and we will tell you when that happens.</p><p><a href="' + SITE + '/terms-of-use" target="_blank" rel="noopener">Terms of use</a> · <a href="' + SITE + '/privacy-policy" target="_blank" rel="noopener">Privacy policy</a></p></section>'
       + (LIVE ? '<section class="card form-sec"><h2>Your login</h2><p>' + esc(p.email) + '</p><button class="btn small" style="align-self:flex-start" data-act="logout">Log out</button>' + (isTeamUser ? '<label class="switch" style="padding:0"><span>Team view</span><input type="checkbox" data-act="team"' + (state.team ? ' checked' : '') + '></label>' : '') + '</section></div></div>' : '<section class="card form-sec"><h2>Preview tools</h2><label class="switch" style="padding:0"><span>Team view</span><input type="checkbox" data-act="team"' + (state.team ? ' checked' : '') + '></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-act="restore-sample">Load sample data</button><button class="btn small" data-act="clear-sample">Start empty</button></div></section></div></div>');
   }
-  var PAGES = { home: homePage, deals: dealsPage, partners: partnersPage, website: websitePage, training: trainingPage, resources: resourcesPage, collateral: collateralPage, emails: emailsPage, social: socialPage, guide: guidePage, qualifier: qualifierPage, account: accountPage };
+  var PAGES = { home: homePage, deals: dealsPage, partners: partnersPage, website: websitePage, training: trainingPage, resources: resourcesPage, collateral: collateralPage, emails: emailsPage, social: socialPage, guide: guidePage, qualifier: qualifierPage, account: accountPage, leaderboard: leaderboardPage };
 
   /* ---------- Events ---------- */
   document.addEventListener('click', function (e) {
@@ -954,6 +1022,7 @@
     else if (act === 'copy') copy(v);
     else if (act === 'package-done') { try { localStorage.setItem('tbf-package-done', '1'); } catch (e) {} rerenderKeep(); }
     else if (act === 'period') { ui.period = v; rerenderKeep(); }
+    else if (act === 'board-month') { ui.boardMonth = v; rerenderKeep(); }
     else if (act === 'goto-group') { ui.dealGroup = v; ui.dealView = 'list'; location.hash = '#deals'; }
     else if (act === 'group') { ui.dealGroup = v; rerenderKeep(); }
     else if (act === 'view') { ui.dealView = v; rerenderKeep(); }

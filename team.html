@@ -175,7 +175,7 @@
       S.products = x[6].data || []; S.productPartners = x[7].data || []; S.winners = x[9].data || [];
       S.settings = {}; (x[8].data || []).forEach(function (r) { S.settings[r.key] = r.value; });
       S.board = {};
-    });
+    }).then(loadCredit);
   }
   function enter() {
     return sb.auth.getUser().then(function (u) {
@@ -189,14 +189,109 @@
   }
   function refresh() { return load().then(render); }
 
+  /* ---------- Credit repair desk ---------- */
+  var CR_STAGES = ['Onboarding', 'Reports pulled', 'Audit & strategy', 'Round 1 sent', 'Waiting on bureaus', 'Round 2+', 'Results review', 'Graduated'];
+  var CR_ST = [['na', 'N/A'], ['pending', 'Not sent'], ['dispute', 'In dispute'], ['deleted', 'Deleted'], ['updated', 'Updated'], ['verified', 'Verified']];
+  var CR_KINDS = ['Collection', 'Charge-off', 'Late payment', 'Inquiry', 'Repossession', 'Public record', 'Personal info', 'Other'];
+  var crF = { partner: '', stage: 'open' };
+  S.credit = [];
+  function loadCredit() {
+    return sb.from('credit_clients').select('*, credit_items(*), credit_docs(*), credit_rounds(*), credit_messages(*)').order('created_at', { ascending: false })
+      .then(function (r) { S.credit = r.error ? [] : (r.data || []); });
+  }
+  function crLastRound(c) { return (c.credit_rounds || []).slice().sort(function (a, b) { return b.n - a.n; })[0]; }
+  function crDue(c) { var r = crLastRound(c); if (!r) return null; var d = new Date(r.mailed_at); d.setDate(d.getDate() + 35); return d; }
+  function crOverdue(c) { var d = crDue(c); return c.stage >= 4 && c.stage <= 6 && d && d < new Date(); }
+  function crToVerify(c) { return (c.credit_docs || []).filter(function (d) { return d.status === 'review'; }); }
+  function crUnanswered(c) { var m = (c.credit_messages || []).filter(function (x) { return !x.internal; }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }); return m.length && m[m.length - 1].sender === 'partner'; }
+  function crRemoved(c) { return (c.credit_items || []).filter(function (i) { return [i.eq, i.ex, i.tu].indexOf('deleted') > -1; }).length; }
+  function crAvg(c, k) { var v = ['eq', 'ex', 'tu'].map(function (b) { return c[b + '_' + k]; }).filter(function (x) { return x != null; }); return v.length ? Math.round(v.reduce(function (a, b) { return a + b; }, 0) / v.length) : null; }
+  function crName(c) { return (c.first + ' ' + c.last).trim(); }
+  function crPill(c) { return '<span class="pill ' + (c.stage >= 7 ? 'good' : crOverdue(c) ? 'bad' : '') + '">' + c.stage + ' · ' + CR_STAGES[c.stage - 1] + '</span>'; }
+  function crFlags(c) {
+    var f = [];
+    if (crOverdue(c)) f.push('<span class="pill bad">Bureau reply overdue</span>');
+    if (crToVerify(c).length) f.push('<span class="pill warn">' + crToVerify(c).length + ' doc' + (crToVerify(c).length > 1 ? 's' : '') + ' to verify</span>');
+    if (crUnanswered(c)) f.push('<span class="pill warn">Partner waiting on reply</span>');
+    return f.join(' ');
+  }
+  function creditPage() {
+    var all = S.credit, list = all.filter(function (c) { return (!crF.partner || c.partner_code === crF.partner) && (crF.stage === 'all' || (crF.stage === 'open' ? c.stage < 8 : crF.stage === 'action' ? !!crFlags(c) : String(c.stage) === crF.stage)); });
+    var codes = all.map(function (c) { return c.partner_code; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var stats = '<div class="stats"><div class="stat"><span>Active credit clients</span><b>' + all.filter(function (c) { return c.stage < 8; }).length + '</b></div><div class="stat ' + (all.some(crOverdue) ? 'alert' : '') + '"><span>Bureau replies overdue</span><b>' + all.filter(crOverdue).length + '</b></div><div class="stat"><span>Docs to verify</span><b>' + all.reduce(function (t, c) { return t + crToVerify(c).length; }, 0) + '</b></div><div class="stat"><span>Partners waiting on a reply</span><b>' + all.filter(crUnanswered).length + '</b></div></div>';
+    var tools = '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><select data-cr-f="partner" aria-label="Partner"><option value="">All partners</option>' + codes.map(function (k) { return '<option value="' + esc(k) + '"' + (crF.partner === k ? ' selected' : '') + '>' + esc(partnerName(k)) + '</option>'; }).join('') + '</select><select data-cr-f="stage" aria-label="Stage">' + [['open', 'All active'], ['action', 'Needs action'], ['all', 'Everything']].concat(CR_STAGES.map(function (s, i) { return [String(i + 1), (i + 1) + ' · ' + s]; })).map(function (o) { return '<option value="' + o[0] + '"' + (crF.stage === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+    var rows = list.length ? '<table><thead><tr><th>Client</th><th>Partner</th><th>Stage</th><th class="num">Removed</th><th class="num">Score</th><th>Needs</th></tr></thead><tbody>' + list.map(function (c) {
+      var a = crAvg(c, 'start'), n = crAvg(c, 'now');
+      return '<tr><td><a href="#credit/' + c.id + '"><b>' + esc(crName(c)) + '</b></a><small>Since ' + date(c.created_at) + '</small></td><td>' + esc(partnerName(c.partner_code)) + '</td><td>' + crPill(c) + (crDue(c) && c.stage >= 4 && c.stage <= 6 ? '<small>Replies due ' + date(crDue(c)) + '</small>' : '') + '</td><td class="num">' + crRemoved(c) + ' / ' + (c.credit_items || []).length + '</td><td class="num">' + (n == null ? '–' : n + (a != null && n !== a ? ' <small>' + (n > a ? '+' : '') + (n - a) + '</small>' : '')) + '</td><td>' + (crFlags(c) || '<small>–</small>') + '</td></tr>';
+    }).join('') + '</tbody></table>' : '<p class="empty" style="padding:16px">No credit clients here.</p>';
+    return '<div class="head"><div><h1>Credit repair</h1><p class="sub">Fulfillment partners\' clients. We work with the partner only, never the end client.</p></div></div>' + stats + tools + '<div class="tablewrap">' + rows + '</div>';
+  }
+  function crSel(name, val, opts, attrs) { return '<select ' + attrs + ' data-cr-k="' + name + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(val) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; }
+  function creditFilePage(id) {
+    var c = S.credit.filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!c) return '<a class="back" href="#credit">‹ All credit clients</a><p class="empty">Client not found.</p>';
+    var scores = '<form class="card" data-crf="scores" data-id="' + c.id + '"><h2>Scores</h2><table><thead><tr><th></th><th>Equifax</th><th>Experian</th><th>TransUnion</th></tr></thead><tbody>'
+      + ['start', 'now'].map(function (k) { return '<tr><td>' + (k === 'start' ? 'Starting' : 'Now') + '</td>' + ['eq', 'ex', 'tu'].map(function (b) { return '<td><input type="number" min="300" max="850" name="' + b + '_' + k + '" value="' + (c[b + '_' + k] == null ? '' : c[b + '_' + k]) + '" style="width:90px" aria-label="' + b.toUpperCase() + ' ' + k + '"></td>'; }).join('') + '</tr>'; }).join('')
+      + '</tbody></table><button class="btn sm" style="align-self:flex-start">Save scores</button></form>';
+    var items = '<section class="card"><h2>Disputed items</h2>' + ((c.credit_items || []).length ? '<table><thead><tr><th>Account</th><th>Equifax</th><th>Experian</th><th>TransUnion</th><th>Round</th><th></th></tr></thead><tbody>' + c.credit_items.slice().sort(function (a, b) { return a.id - b.id; }).map(function (i) {
+      return '<tr><td><b>' + esc(i.creditor) + '</b><small>' + esc(i.kind) + (i.acct ? ' · ' + esc(i.acct) : '') + (i.amount ? ' · ' + money(i.amount) : '') + '</small></td>' + ['eq', 'ex', 'tu'].map(function (b) { return '<td>' + crSel(b, i[b], CR_ST, 'data-cr-item="' + i.id + '" aria-label="' + b.toUpperCase() + ' status"') + '</td>'; }).join('') + '<td>' + crSel('round', i.round, [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return [n, 'R' + n]; }), 'data-cr-item="' + i.id + '" aria-label="Round"') + '</td><td><button class="btn sm" data-ca="del-item" data-id="' + i.id + '" style="color:var(--bad)">Remove</button></td></tr>';
+    }).join('') + '</tbody></table>' : '<p class="empty">No items yet. Add them after the audit.</p>')
+      + '<form data-crf="item" data-id="' + c.id + '" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:10px"><input name="creditor" placeholder="Creditor" required style="min-width:160px"><input name="acct" placeholder="Acct # (last 4)" style="width:120px"><select name="kind">' + CR_KINDS.map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select><input name="amount" type="number" min="0" step="1" placeholder="Amount" style="width:110px"><label class="tick"><input type="checkbox" name="eq" checked><span>EQ</span></label><label class="tick"><input type="checkbox" name="ex" checked><span>EX</span></label><label class="tick"><input type="checkbox" name="tu" checked><span>TU</span></label><button class="btn sm">Add item</button></form></section>';
+    var rounds = (c.credit_rounds || []).slice().sort(function (a, b) { return a.n - b.n; });
+    var roundsCard = '<section class="card"><h2>Rounds</h2>' + (rounds.length ? rounds.map(function (r) { var d = new Date(r.mailed_at); d.setDate(d.getDate() + 35); return '<div class="q"><span><b>Round ' + r.n + '</b><small>' + r.letters + ' letters · mailed ' + date(r.mailed_at) + '</small></span><span class="r">' + (d < new Date() && c.stage <= 6 && r === rounds[rounds.length - 1] ? '<span class="pill bad">Replies overdue</span>' : '<small>Replies due ' + date(d) + '</small>') + '</span></div>'; }).join('') : '<p class="empty">No rounds mailed yet.</p>')
+      + '<form data-crf="round" data-id="' + c.id + '" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px"><label>Mailed <input type="date" name="mailed" value="' + new Date().toISOString().slice(0, 10) + '" required></label><label>Letters <input type="number" name="letters" min="0" max="50" value="' + Math.min(9, Math.max(1, (c.credit_items || []).length)) + '" style="width:80px"></label><button class="btn sm">Log round ' + (rounds.length + 1) + ' mailed</button></form></section>';
+    var docs = '<section class="card"><h2>Documents</h2>' + ((c.credit_docs || []).length ? c.credit_docs.slice().sort(function (a, b) { return a.id - b.id; }).map(function (d) {
+      var st = { missing: ['Missing', 'warn'], review: ['To verify', 'warn'], verified: ['Verified', 'good'], rejected: ['Rejected', 'bad'] }[d.status];
+      return '<div class="q"><span><b>' + esc(d.name || d.kind) + '</b><small>' + (d.path ? 'Uploaded by ' + esc(d.uploaded_by || 'partner') + ' · ' + date(d.created_at) : 'Not uploaded yet') + '</small></span><span class="r"><span class="pill ' + st[1] + '">' + st[0] + '</span>' + (d.path ? ' <button class="btn sm" data-ca="view-doc" data-path="' + esc(d.path) + '">View</button>' : '') + (d.status === 'review' ? ' <button class="btn sm" data-ca="doc-ok" data-id="' + d.id + '">Verify</button> <button class="btn sm" data-ca="doc-bad" data-id="' + d.id + '" style="color:var(--bad)">Reject</button>' : '') + '</span></div>';
+    }).join('') : '<p class="empty">No documents.</p>') + '<label class="btn sm" style="align-self:flex-start;cursor:pointer;margin-top:8px">Upload a bureau letter or report<input type="file" hidden data-cr-up="' + c.id + '"></label></section>';
+    var msgs = (c.credit_messages || []).slice().sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; });
+    var thread = '<section class="card"><h2>Messages with ' + esc(partnerName(c.partner_code)) + '</h2>' + (msgs.length ? msgs.map(function (m) { return '<div class="q" style="display:block"><small>' + (m.sender === 'team' ? (m.internal ? 'Internal note · ' : 'Team · ') : 'Partner · ') + esc(m.sender_name) + ' · ' + date(m.created_at) + '</small><p style="margin:4px 0 0' + (m.internal ? ';color:var(--muted);font-style:italic' : '') + '">' + esc(m.body) + '</p></div>'; }).join('') : '<p class="empty">No messages yet.</p>')
+      + '<form data-crf="msg" data-id="' + c.id + '" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><textarea name="text" rows="3" maxlength="2000" required placeholder="Reply to the partner" style="font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px"></textarea><div style="display:flex;gap:12px;align-items:center"><label class="tick"><input type="checkbox" name="internal"><span>Internal note (partner won\'t see it)</span></label><button class="btn sm primary" style="margin-left:auto">Send</button></div></form>'
+      + '<p class="sub" style="font-size:13px">Credit repair is partner-only. Never contact the end client.</p></section>';
+    var fund = c.deal_id ? '<a class="btn sm" href="#deal/' + c.deal_id + '">Open funding file</a>' : c.stage >= 7 ? '<button class="btn sm" data-ca="to-funding" data-id="' + c.id + '">Send to funding</button>' : '';
+    return '<a class="back" href="#credit">‹ All credit clients</a><div class="head"><div><h1>' + esc(crName(c)) + '</h1><p class="sub">' + esc(partnerName(c.partner_code)) + (c.email ? ' · ' + esc(c.email) : '') + (c.phone ? ' · ' + esc(c.phone) : '') + '</p></div><div style="display:flex;gap:8px;align-items:center">' + crSel('stage', c.stage, CR_STAGES.map(function (s, i) { return [i + 1, (i + 1) + ' · ' + s]; }), 'data-cr-client="' + c.id + '" aria-label="Stage"') + fund + '</div></div>'
+      + (c.note ? '<section class="card"><h2>Partner note</h2><p>' + esc(c.note) + '</p></section>' : '')
+      + '<div class="cols">' + scores + roundsCard + '</div>' + items + '<div class="cols">' + docs + thread + '</div>';
+  }
+  function crSaved(r, msg) { if (r && r.error) { toast('That did not save. Please try again.'); return; } toast(msg); return loadCredit().then(render); }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.hasAttribute('data-cr-f')) { crF[t.getAttribute('data-cr-f')] = t.value; render(); return; }
+    if (t.hasAttribute('data-cr-item')) { var patch = {}; patch[t.getAttribute('data-cr-k')] = t.getAttribute('data-cr-k') === 'round' ? +t.value : t.value; sb.from('credit_items').update(patch).eq('id', t.getAttribute('data-cr-item')).then(function (r) { crSaved(r, 'Saved'); }); return; }
+    if (t.hasAttribute('data-cr-client')) { var st = +t.value, p = { stage: st }; if (st === 8) p.graduated_at = new Date().toISOString(); sb.from('credit_clients').update(p).eq('id', t.getAttribute('data-cr-client')).then(function (r) { crSaved(r, 'Moved to ' + CR_STAGES[st - 1]); }); return; }
+    if (t.getAttribute('data-ca') === 'ff') { sb.from('partners').update({ fulfillment: t.checked }).eq('id', t.getAttribute('data-id')).then(function (r) { if (r.error) toast('That did not save.'); else { toast(t.checked ? 'Fulfillment partner: Credit Clients turned on, 50% on funded fees from here on' : 'No longer a fulfillment partner'); refresh(); } }); return; }
+    if (t.hasAttribute('data-cr-up') && t.files && t.files[0]) {
+      var f = t.files[0], cid = t.getAttribute('data-cr-up'), path = cid + '/team-' + Date.now() + '-' + f.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-60);
+      sb.storage.from('credit-docs').upload(path, f).then(function (r) { if (r.error) throw r.error; return sb.rpc('credit_doc_uploaded', { p_client: +cid, p_kind: 'other', p_name: f.name, p_path: path }); })
+        .then(function (r) { crSaved(r, 'Uploaded'); }, function () { toast('That upload did not go through.'); });
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-ca]'); if (!t || t.tagName === 'INPUT') return;
+    var a = t.getAttribute('data-ca'), id = t.getAttribute('data-id');
+    if (a === 'del-item') { if (window.confirm('Remove this item?')) sb.from('credit_items').delete().eq('id', id).then(function (r) { crSaved(r, 'Removed'); }); }
+    else if (a === 'doc-ok' || a === 'doc-bad') sb.from('credit_docs').update({ status: a === 'doc-ok' ? 'verified' : 'rejected' }).eq('id', id).then(function (r) { crSaved(r, a === 'doc-ok' ? 'Verified' : 'Rejected. The partner will see "Please re-upload".'); });
+    else if (a === 'view-doc') sb.storage.from('credit-docs').createSignedUrl(t.getAttribute('data-path'), 120).then(function (r) { if (r.error) toast('Could not open that file.'); else window.open(r.data.signedUrl, '_blank', 'noopener'); });
+    else if (a === 'to-funding') { if (window.confirm('Create a funding file for this client under the same partner?')) sb.rpc('credit_send_to_funding', { p_client: +id }).then(function (r) { if (r.error) { toast('That did not go through.'); return; } toast('Funding file created'); refresh(); }); }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target, k = f.getAttribute('data-crf'); if (!k) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var cid = +f.getAttribute('data-id');
+    if (k === 'scores') { var p = {}; ['eq', 'ex', 'tu'].forEach(function (b) { ['start', 'now'].forEach(function (s) { var v = f[b + '_' + s].value; p[b + '_' + s] = v === '' ? null : Math.max(300, Math.min(850, +v)); }); }); sb.from('credit_clients').update(p).eq('id', cid).then(function (r) { crSaved(r, 'Scores saved'); }); }
+    else if (k === 'item') { var b = function (x) { return f[x].checked ? 'pending' : 'na'; }; sb.from('credit_items').insert({ client_id: cid, creditor: f.creditor.value.trim(), acct: f.acct.value.trim(), kind: f.kind.value, amount: f.amount.value ? +f.amount.value : null, eq: b('eq'), ex: b('ex'), tu: b('tu') }).then(function (r) { crSaved(r, 'Item added'); }); }
+    else if (k === 'round') { var c = S.credit.filter(function (x) { return x.id === cid; })[0], n = (c.credit_rounds || []).length + 1; sb.from('credit_rounds').insert({ client_id: cid, n: n, mailed_at: f.mailed.value, letters: +f.letters.value || 0 }).then(function (r) { if (r.error) { toast('That did not save.'); return; } var st = n === 1 ? 4 : 6; return sb.from('credit_items').update({ eq: 'dispute' }).eq('client_id', cid).eq('eq', 'pending').then(function () { return sb.from('credit_items').update({ ex: 'dispute' }).eq('client_id', cid).eq('ex', 'pending'); }).then(function () { return sb.from('credit_items').update({ tu: 'dispute' }).eq('client_id', cid).eq('tu', 'pending'); }).then(function () { return c.stage < st ? sb.from('credit_clients').update({ stage: st }).eq('id', cid) : null; }).then(function () { crSaved(null, 'Round ' + n + ' logged. Replies due in 35 days.'); }); }); }
+    else if (k === 'msg') { sb.rpc('credit_send_message', { p_client: cid, p_text: f.text.value, p_internal: f.internal.checked }).then(function (r) { crSaved(r, f.internal.checked ? 'Note saved' : 'Sent to the partner'); }); }
+  }, true);
+
   /* ---------- Pages ---------- */
   function route() { var h = (location.hash || '#today').slice(1).split('/'); return { page: h[0] || 'today', id: h[1] }; }
   function render() {
     var r = route(), late = feeItems().filter(function (f) { return f.late; }).length, owed = owedItems().length;
-    var nav = [['today', 'Today', late], ['deals', 'Clients', 0], ['partners', 'Partners', 0], ['payouts', 'Payouts', owed], ['news', 'Partner news', 0], ['admin', 'Admin', 0]];
+    var nav = [['today', 'Today', late], ['deals', 'Clients', 0], ['credit', 'Credit repair', S.credit.filter(function (c) { return !!crFlags(c); }).length], ['partners', 'Partners', 0], ['payouts', 'Payouts', owed], ['news', 'Partner news', 0], ['admin', 'Admin', 0]];
     var on = r.page === 'deal' ? 'deals' : r.page;
     var scroll = window.scrollY;
-    var body = r.page === 'deal' ? dealPage(r.id) : r.page === 'deals' ? dealsPage() : r.page === 'partners' ? partnersPage() : r.page === 'payouts' ? payoutsPage() : r.page === 'news' ? newsPage() : r.page === 'admin' ? adminPage(r.id) : todayPage();
+    var body = r.page === 'credit' ? (r.id ? creditFilePage(r.id) : creditPage()) : r.page === 'deal' ? dealPage(r.id) : r.page === 'deals' ? dealsPage() : r.page === 'partners' ? partnersPage() : r.page === 'payouts' ? payoutsPage() : r.page === 'news' ? newsPage() : r.page === 'admin' ? adminPage(r.id) : todayPage();
     root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand">The Business Funders<small>Team Desk</small></div><nav class="nav" aria-label="Team">' + nav.map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '"' + (on === n[0] ? ' aria-current="page"' : '') + '>' + n[1] + (n[2] ? '<em>' + n[2] + '</em>' : '') + '</a>'; }).join('') + '</nav>'
       + '<div class="rail-foot"><span>' + esc(S.me.email) + '</span><button class="link" id="logout">Log out</button></div></aside><main><div class="wrap">' + body + '</div></main></div>';
     window.scrollTo(0, scroll);
@@ -273,10 +368,11 @@
       var off = !!p.removed_at;
       return '<tr' + (off ? ' style="opacity:.6"' : '') + '><td><b>' + esc((p.first + ' ' + p.last).trim()) + '</b><small>' + esc(p.company || '') + (off ? ' · Removed ' + date(p.removed_at) : '') + '</small></td><td>' + esc(p.code) + '<small>' + (p.referred_by ? 'Under ' + esc(partnerName(p.referred_by)) : 'Direct') + '</small></td><td>' + esc(p.email) + '<small>' + esc(p.phone || '') + '</small></td><td class="num">' + ds.length + '</td><td class="num">' + money(funded) + '</td><td class="num"><b>' + money(earned) + '</b></td>'
         + '<td>' + (off ? '–' : '<label class="tick"><input type="checkbox" data-a="hv" data-id="' + esc(p.id) + '"' + (p.high_volume ? ' checked' : '') + '><span>' + (p.high_volume ? 'High-volume rate' : 'Standard rate') + '</span></label><small>' + lastMonth + ' funded last month</small>') + '</td>'
+        + '<td>' + (off ? '–' : '<label class="tick"><input type="checkbox" data-ca="ff" data-id="' + esc(p.id) + '"' + (p.fulfillment ? ' checked' : '') + '><span>' + (p.fulfillment ? '50/50 + credit' : 'Off') + '</span></label>') + '</td>'
         + '<td style="white-space:nowrap">' + (off ? '<button class="btn sm" data-a="restore-partner" data-id="' + esc(p.id) + '">Restore access</button>' : '<button class="btn sm" data-a="resend-partner" data-id="' + esc(p.id) + '">Resend package</button> <button class="btn sm" data-a="remove-partner" data-id="' + esc(p.id) + '" style="color:var(--bad)">Remove access</button>') + '</td></tr>';
     }
     var active = S.partners.filter(function (p) { return !p.removed_at; }), gone = S.partners.filter(function (p) { return p.removed_at; });
-    var head = '<table><thead><tr><th>Partner</th><th>Code</th><th>Contact</th><th class="num">Clients</th><th class="num">Funded</th><th class="num">Commission</th><th>High volume</th><th>Back office</th></tr></thead><tbody>';
+    var head = '<table><thead><tr><th>Partner</th><th>Code</th><th>Contact</th><th class="num">Clients</th><th class="num">Funded</th><th class="num">Commission</th><th>High volume</th><th>Fulfillment</th><th>Back office</th></tr></thead><tbody>';
     return '<div class="head"><div><h1>Partners</h1><p class="sub">' + active.length + ' active' + (gone.length ? ', ' + gone.length + ' removed' : '') + '. 50% applies when a partner funds 10 or more deals in a month; the count shows under the box.</p></div><button class="btn primary" data-a="add-partner">Add partner</button></div><div class="tablewrap">' + (active.length ? head + active.map(row).join('') + '</tbody></table>' : '<p class="empty" style="padding:16px">No partners yet.</p>') + '</div>'
       + (gone.length ? '<h2 style="margin-top:24px">Removed partners</h2><p class="sub">They can\'t log in and their links no longer credit them. Their history stays.</p><div class="tablewrap">' + head + gone.map(row).join('') + '</tbody></table></div>' : '');
   }

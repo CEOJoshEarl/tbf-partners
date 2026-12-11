@@ -230,3 +230,42 @@ revoke all on function public.is_fulfillment() from public, anon;
 revoke all on function public.owns_credit_client(bigint) from public, anon;
 grant execute on function public.is_fulfillment() to authenticated;
 grant execute on function public.owns_credit_client(bigint) to authenticated;
+
+-- 7. GHL alert: a credit client sent to funding reaches GHL like any new portal lead
+--    (same webhook and fields the submit function sends for kind 'deal').
+create or replace function public.notify_ghl_lead(p jsonb) returns void
+language plpgsql security definer set search_path = public, extensions
+as $$
+declare u text;
+begin
+  select value into u from app_config where key = 'ghl_webhook';
+  if u is null or u = '' then return; end if;
+  perform net.http_post(url := u, body := jsonb_build_object('source', 'partner-portal') || p, headers := '{"Content-Type":"application/json"}'::jsonb);
+exception when others then
+  raise warning 'notify_ghl_lead failed: %', sqlerrm;
+end $$;
+revoke all on function public.notify_ghl_lead(jsonb) from public, anon, authenticated;
+
+create or replace function public.credit_send_to_funding(p_client bigint)
+returns bigint language plpgsql security definer set search_path = public
+as $$
+declare c credit_clients%rowtype; did bigint; avg_now int; note text;
+begin
+  if not public.owns_credit_client(p_client) then raise exception 'not allowed'; end if;
+  select * into c from credit_clients where id = p_client for update;
+  if c.deal_id is not null then return c.deal_id; end if;
+  if c.stage < 7 then raise exception 'not ready'; end if;
+  select round(avg(v))::int into avg_now from unnest(array[c.eq_now, c.ex_now, c.tu_now]) v where v is not null;
+  note := 'Sent from credit repair. Scores now: Equifax ' || coalesce(c.eq_now::text, '–') || ', Experian ' || coalesce(c.ex_now::text, '–') || ', TransUnion ' || coalesce(c.tu_now::text, '–') || '.';
+  insert into deals (partner_code, first, last, email, phone, company, score, product, source, notes)
+  values (c.partner_code, c.first, c.last, c.email, c.phone, trim(c.first || ' ' || c.last), coalesce(avg_now::text, ''), 'Unsure, please advise', 'credit',
+    jsonb_build_array(jsonb_build_object('at', now(), 'by', 'Credit repair', 'text', note)))
+  returning id into did;
+  update credit_clients set deal_id = did where id = p_client;
+  perform public.notify_ghl_lead(jsonb_build_object('kind', 'deal', 'ref', c.partner_code, 'first', c.first, 'last', c.last, 'email', c.email, 'phone', c.phone,
+    'mobile', '', 'company', trim(c.first || ' ' || c.last), 'product', 'Unsure, please advise', 'sales', '', 'score', coalesce(avg_now::text, ''), 'tib', '', 'industry', '',
+    'state', '', 'web', '', 'title', '', 'partnerId', '', 'refId', '', 'note', note, 'origin', 'credit-repair'));
+  return did;
+end $$;
+revoke all on function public.credit_send_to_funding(bigint) from public, anon;
+grant execute on function public.credit_send_to_funding(bigint) to authenticated;

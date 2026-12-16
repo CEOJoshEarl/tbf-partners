@@ -291,6 +291,9 @@
   .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--white); padding: 12px 18px; border-radius: 10px; font-weight: 600; z-index: 50; box-shadow: var(--shadow); max-width: calc(100vw - 32px); }
   .flyers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .flyer { display: flex; flex-direction: column; gap: 8px; background: none; border: 0; padding: 0; text-align: left; font-weight: 600; font-size: 15px; color: var(--ink); cursor: pointer; }
+  .flyer-item { display: flex; flex-direction: column; gap: 8px; }
+  .flyer-item > .btn { align-self: flex-start; }
+  .flyer-note { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
   .flyer img { width: 100%; aspect-ratio: 4 / 5; display: block; background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
   .flyer:hover img { border-color: var(--brand); }
   .lesson-body { display: flex; flex-direction: column; gap: 10px; }
@@ -359,6 +362,7 @@
 <script>
 (function () {
   var ICON = {
+    download: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
     credit: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
     home: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>', deals: '<path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18"/>', partners: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M18 15c2.5.6 4 2.5 4 6"/>',
     training: '<path d="M2 8l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5"/>', resources: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>', account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
@@ -851,9 +855,9 @@
   var LOGO_IMG = new Image(); LOGO_IMG.src = LOGO;
   var partnerImg = { src: '', img: null };
   function wrap(c, text, max) { var out = [], line = ''; String(text).split(' ').forEach(function (w) { var t = line ? line + ' ' + w : w; if (c.measureText(t).width > max && line) { out.push(line); line = w; } else line = t; }); if (line) out.push(line); return out; }
-  function drawFlyer(f, brand, lang) {
+  function drawFlyer(f, brand, lang, type) {
     var P = state.profile, S = state.site, who = (P.first + ' ' + P.last).trim();
-    return TBFFlyer.draw(f[0], lang, { brand: brand, logo: LOGO_IMG, partnerLogo: partnerImg.img, name: who, company: P.company || '',
+    return TBFFlyer.draw(f[0], lang, { type: type, brand: brand, logo: LOGO_IMG, partnerLogo: partnerImg.img, name: who, company: P.company || '',
       phone: S.customPhone || S.phone || P.phone || TBF_PHONE, email: S.email || P.email || TBF_EMAIL, tbfPhone: TBF_PHONE,
       url: new URL(siteUrl(f[0] === 'brochure' ? 'partner' : 'biz', lang, P.code), location.href).href });
   }
@@ -872,15 +876,57 @@
       document.querySelectorAll('img[data-flyer]').forEach(function (im) { var f = FLYERS.filter(function (x) { return x[0] === im.getAttribute('data-flyer'); })[0]; im.src = drawFlyer(f, ui.flyerBrand, ui.flyerLang); });
     });
   }
+  function flyerName(f, ext) { return ((ui.flyerLang === 'es' ? f[4] : f[2]) + ' ' + ui.flyerBrand + ' ' + ui.flyerLang).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.' + ext; }
+  function saveFile(href, name) { var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+  /* A plain zip (no compression: the images are already compressed), so partners get every flyer in one file. */
+  var CRC = (function () { var t = [], c, n, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function makeZip(files) {
+    var parts = [], dir = [], off = 0, enc = new TextEncoder();
+    function h(n) { return new DataView(new ArrayBuffer(n)); }
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), crc = crc32(f.data), L = h(30);
+      L.setUint32(0, 0x04034b50, true); L.setUint16(4, 20, true); L.setUint16(6, 0x0800, true); L.setUint16(8, 0, true); L.setUint16(10, 0, true); L.setUint16(12, 0x21, true);
+      L.setUint32(14, crc, true); L.setUint32(18, f.data.length, true); L.setUint32(22, f.data.length, true); L.setUint16(26, name.length, true); L.setUint16(28, 0, true);
+      parts.push(L.buffer, name, f.data);
+      var C = h(46); C.setUint32(0, 0x02014b50, true); C.setUint16(4, 20, true); C.setUint16(6, 20, true); C.setUint16(8, 0x0800, true); C.setUint16(10, 0, true); C.setUint16(12, 0, true); C.setUint16(14, 0x21, true);
+      C.setUint32(16, crc, true); C.setUint32(20, f.data.length, true); C.setUint32(24, f.data.length, true); C.setUint16(28, name.length, true); C.setUint32(42, off, true);
+      dir.push(C.buffer, name); off += 30 + name.length + f.data.length;
+    });
+    var size = dir.reduce(function (s, d) { return s + d.byteLength; }, 0), E = h(22);
+    E.setUint32(0, 0x06054b50, true); E.setUint16(8, files.length, true); E.setUint16(10, files.length, true); E.setUint32(12, size, true); E.setUint32(16, off, true);
+    return new Blob(parts.concat(dir, [E.buffer]), { type: 'application/zip' });
+  }
+  function dataBytes(url) { var b = atob(url.split(',')[1]), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function downloadAllFlyers(btn) {
+    var label = btn.innerHTML; btn.disabled = true; btn.textContent = 'Preparing 0 of ' + FLYERS.length + '…';
+    var files = [], i = 0;
+    var fonts = document.fonts ? document.fonts.load('800 60px Inter').catch(function () {}) : Promise.resolve();
+    Promise.all([fonts, loadPartnerLogo(), TBFFlyer.load()]).then(function () {
+      (function next() {
+        if (i >= FLYERS.length) {
+          var url = URL.createObjectURL(makeZip(files));
+          saveFile(url, ('tbf-flyers-' + ui.flyerBrand + '-' + ui.flyerLang) + '.zip');
+          setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+          btn.disabled = false; btn.innerHTML = label; toast('Your ' + FLYERS.length + ' flyers are downloading as one zip file.');
+          return;
+        }
+        var f = FLYERS[i++]; files.push({ name: flyerName(f, 'jpg'), data: dataBytes(drawFlyer(f, ui.flyerBrand, ui.flyerLang, 'image/jpeg')) });
+        btn.textContent = 'Preparing ' + i + ' of ' + FLYERS.length + '…';
+        setTimeout(next, 0);
+      })();
+    }).catch(function () { btn.disabled = false; btn.innerHTML = label; toast('That did not work. Please try again.'); });
+  }
   function collateralPage() {
-    function group(title, cat) { return '<section class="form-sec"><h2>' + title + '</h2><div class="grid flyers">' + FLYERS.filter(function (f) { return f[1] === cat; }).map(function (f) { return '<button class="flyer" data-act="open-flyer" data-v="' + f[0] + '"><img data-flyer="' + f[0] + '" alt="' + esc(f[2]) + ' flyer"><span>' + esc(ui.flyerLang === 'es' ? f[4] : f[2]) + '</span></button>'; }).join('') + '</div></section>'; }
+    function group(title, cat) { return '<section class="form-sec"><h2>' + title + '</h2><div class="grid flyers">' + FLYERS.filter(function (f) { return f[1] === cat; }).map(function (f) { return '<div class="flyer-item"><button class="flyer" data-act="open-flyer" data-v="' + f[0] + '"><img data-flyer="' + f[0] + '" alt="' + esc(f[2]) + ' flyer"><span>' + esc(ui.flyerLang === 'es' ? f[4] : f[2]) + '</span></button><button class="btn small" data-act="save-flyer" data-v="' + f[0] + '">' + icon('download') + 'Download</button></div>'; }).join('') + '</div></section>'; }
     var hint = { tbf: 'The Business Funders name, logo and phone number.', co: 'Our logo next to yours, with your name and phone number.', white: 'Your name and logo only. Our name does not appear.' }[ui.flyerBrand];
     return '<div class="head"><div>' + back() + '<h1 style="margin-top:6px">Marketing materials</h1><p>' + hint + ' Your details come from <a href="#website">My Website</a>.</p></div></div>'
-      + '<div class="tools">' + seg('flyer-brand', ui.flyerBrand, [['tbf', 'The Business Funders'], ['co', 'Co-branded'], ['white', 'White-label']]) + seg('flyer-lang', ui.flyerLang, [['en', 'English'], ['es', 'Español']]) + '</div>'
+      + '<div class="tools">' + seg('flyer-brand', ui.flyerBrand, [['tbf', 'The Business Funders'], ['co', 'Co-branded'], ['white', 'White-label']]) + seg('flyer-lang', ui.flyerLang, [['en', 'English'], ['es', 'Español']]) + '<button class="btn primary" data-act="flyers-all">' + icon('download') + 'Download all ' + FLYERS.length + '</button></div>'
+      + '<p class="flyer-note">Tap a flyer to see it full size, or download one at a time. Download all saves every flyer below in one zip file, in the style and language you picked.</p>'
       + group('Featured', 'f') + group('Partner program', 'g') + group('Products', 'p') + group('Industries', 'i');
   }
   function openFlyer(id) {
-    var f = FLYERS.filter(function (x) { return x[0] === id; })[0], url = drawFlyer(f, ui.flyerBrand, ui.flyerLang), name = (f[2] + ' ' + ui.flyerBrand + ' ' + ui.flyerLang).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.png';
+    var f = FLYERS.filter(function (x) { return x[0] === id; })[0], url = drawFlyer(f, ui.flyerBrand, ui.flyerLang), name = flyerName(f, 'png');
     $('#modal').innerHTML = '<div class="dlg-head"><div><h2>' + esc(ui.flyerLang === 'es' ? f[4] : f[2]) + '</h2></div><button class="x" data-act="close-modal" aria-label="Close">×</button></div><div class="dlg-body"><img src="' + url + '" alt="Flyer" style="width:100%;height:auto;border:1px solid var(--line);border-radius:10px"></div><div class="dlg-foot"><a class="btn primary" href="' + url + '" download="' + name + '">Download image</a></div>';
     $('#modal').showModal();
   }
@@ -1276,6 +1322,8 @@
     else if (act === 'flyer-lang') { ui.flyerLang = v; rerenderKeep(); }
     else if (act === 'email-brand') { ui.emailBrand = v; rerenderKeep(); }
     else if (act === 'open-flyer') openFlyer(v);
+    else if (act === 'save-flyer') { var sf = FLYERS.filter(function (x) { return x[0] === v; })[0]; Promise.all([loadPartnerLogo(), TBFFlyer.load()]).then(function () { saveFile(drawFlyer(sf, ui.flyerBrand, ui.flyerLang), flyerName(sf, 'png')); }); }
+    else if (act === 'flyers-all') downloadAllFlyers(el);
     else if (act === 'remove-upload') { state.site[v] = ''; save(); push(function () { return sb.from('partners').update({ site: state.site }).eq('id', userId); }); rerenderKeep(); toast('Removed'); }
     else if (act === 'logout') { sb.auth.signOut().then(function () { location.reload(); }); }
     else if (act === 'forgot') { var em = $('#l-email').value.trim(); if (!em) { showLoginErr('Enter your email first, then click this again.'); return; } sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname }).then(function () { showLoginErr('If that email has an account, a reset link is on its way.'); }); }

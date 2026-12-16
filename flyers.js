@@ -224,7 +224,7 @@ var TBFFlyer = (function () {
     qr(c, o.url, W - 130 - 50, 1078, 130);
   }
 
-  /* o: { brand: 'tbf' | 'co' | 'white', logo, partnerLogo, name, company, phone, email, url, tbfPhone } */
+  /* o: { brand: 'tbf' | 'co' | 'white', logo, partnerLogo, name, company, phone, email, url, tbfPhone, type?: 'image/jpeg' } */
   function draw(id, lang, o) {
     var f = LIST.filter(function (x) { return x.id === id; })[0]; if (!f) return '';
     var d = f[lang === 'es' ? 'es' : 'en'], t = TXT[lang === 'es' ? 'es' : 'en'];
@@ -232,7 +232,7 @@ var TBFFlyer = (function () {
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
     (f.layout === 'hero' ? drawHero : f.layout === 'guide' ? drawGuide : drawProduct)(c, f, d, o, t, lang);
     footer(c, o, t);
-    return cv.toDataURL('image/png');
+    return cv.toDataURL(o.type || 'image/png', o.quality || 0.92);
   }
   return { list: LIST, load: load, draw: draw };
 })();

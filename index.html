@@ -142,6 +142,40 @@
   .cr-msg.me { margin-left: auto; background: var(--brand-soft); border-color: #CFDDFB; } .cr-msg small { color: var(--muted); font-size: 12px; } .cr-msg p { margin: 4px 0 0; }
   .cr-rounds { margin: 12px 0 0; padding-left: 18px; color: var(--body); font-size: 14px; }
   @media (max-width: 600px) { .cr-steps { grid-template-columns: repeat(2, 1fr); } }
+  /* Fulfillment partners: their own name on a navy rail */
+  .app.ff .rail { background: #0B1F3A; border-right: 0; }
+  .app.ff .rail .logo { display: flex; align-items: center; gap: 12px; padding: 0 8px; text-decoration: none; }
+  .ff-badge { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #2563EB, #7FB2FF); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 18px; flex: none; }
+  .ff-name { color: #fff; font-weight: 800; font-size: 17px; line-height: 1.2; } .ff-name small { display: block; color: #93A9C9; font-weight: 500; font-size: 12px; margin-top: 3px; }
+  .app.ff .nav a { color: #C6D4E8; } .app.ff .nav a:hover { background: rgba(255,255,255,.07); } .app.ff .nav a.on { background: rgba(127,178,255,.18); color: #fff; }
+  .app.ff .rail .help { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.1); color: #9FB3D1; } .app.ff .rail .help strong { color: #fff; }
+  /* Credit client file */
+  .cr-who { display: flex; align-items: center; gap: 14px; } .cr-av { width: 48px; height: 48px; border-radius: 50%; background: #6D3FD1; color: #fff; display: grid; place-items: center; font-weight: 800; flex: none; }
+  .cr-actions { display: flex; gap: 8px; flex-wrap: wrap; } .cr-file-head { align-items: center; } .cr-bl { display: none; font-weight: 600; color: var(--muted); font-size: 12px; margin-right: 6px; }
+  @media (min-width: 1100px) { .cr-file-head { flex-wrap: nowrap; } .cr-actions { flex-wrap: nowrap; flex: none; } }
+  .cr-due { margin-left: auto; color: var(--good); font-weight: 700; font-size: 14px; }
+  .cr-journey { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .cr-journey li { position: relative; text-align: center; color: var(--muted); font-size: 13px; padding: 0 4px; }
+  .cr-journey li::before { content: ""; position: absolute; top: 15px; left: -50%; right: 50%; height: 3px; background: var(--line); }
+  .cr-journey li:first-child::before { display: none; } .cr-journey li.done::before, .cr-journey li.on::before { background: var(--good); }
+  .cr-journey li span { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 8px; background: var(--white); border: 2px solid var(--line); font-weight: 800; font-size: 13px; }
+  .cr-journey li.done span { background: var(--good); border-color: var(--good); color: #fff; }
+  .cr-journey li.on span { border-color: var(--good); color: var(--good); box-shadow: 0 0 0 5px var(--good-soft); }
+  .cr-journey li b { display: block; font-weight: 600; color: var(--body); line-height: 1.25; } .cr-journey li.on b { color: var(--ink); font-weight: 800; } .cr-journey li small { font-size: 12px; }
+  .cr-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .cr-kpis .kpi strong small { font-size: 15px; font-weight: 700; } .cr-kpis small.up { color: var(--good); } .cr-kpis small.down { color: var(--bad); } .cr-kpis small.of { color: var(--muted); }
+  .cr-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .cr-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 0; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .cr-tabs button.on { color: var(--ink); border-bottom-color: var(--good); }
+  .cr-cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .cr-feed > div { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); } .cr-feed > div:last-child { border-bottom: 0; }
+  .cr-feed i { width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; flex: none; background: var(--muted); } .cr-feed i.t-good { background: var(--good); } .cr-feed i.t-warn { background: #D98A00; } .cr-feed i.t-brand { background: var(--brand); }
+  .cr-feed small { display: block; color: var(--muted); font-size: 13px; }
+  .cr-lock { color: var(--muted); font-size: 14px; border: 1px dashed var(--line); border-radius: 12px; padding: 12px 14px; margin: 0; }
+  .cr-h { margin: 8px 0 0; font-size: 18px; }
+  @media (max-width: 900px) { .cr-cols { grid-template-columns: minmax(0, 1fr); } .cr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cr-journey { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 16px; } .cr-journey li:nth-child(5)::before { display: none; } }
+  @media (max-width: 820px) { .cr-bl { display: inline; } }
+  @media print { .rail, .topbar, #tabs, .cr-actions, .cr-side, #toast { display: none !important; } .app { display: block; } .cr-cols { grid-template-columns: minmax(0, 1fr); } body { background: #fff; } }
   .pill.plain { background: var(--soft); color: var(--muted); }
   .board tr.me td { background: var(--brand-soft); } .board tr.me td .main { color: var(--brand-dark); }
   .board td.rank { width: 56px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; } .board tbody tr { cursor: default; }
@@ -453,9 +487,16 @@
   function route() { var r = (location.hash || '#home').slice(1).split('?')[0]; return ['home', 'credit', 'deals', 'partners', 'leaderboard', 'website', 'training', 'resources', 'collateral', 'emails', 'social', 'guide', 'qualifier', 'account'].indexOf(r) > -1 ? r : 'home'; }
   function navOn(r) { return ['guide', 'qualifier', 'collateral', 'emails', 'social'].indexOf(r) > -1 ? 'resources' : r; }
   function renderNav() {
+    var app = document.querySelector('.app'), ff = isFulfillment();
+    if (app && app.classList.contains('ff') !== ff) {
+      app.classList.toggle('ff', ff);
+      var lg = app.querySelector('.rail .logo');
+      if (ff && lg) { var co = state.profile.company || (state.profile.first + ' ' + state.profile.last).trim() || 'Partner'; lg.innerHTML = '<span class="ff-badge">' + esc(co[0].toUpperCase()) + '</span><span class="ff-name">' + esc(co) + '<small>Powered by The Business Funders</small></span>'; }
+      else if (lg) { lg.innerHTML = '<img data-logo alt="The Business Funders">'; }
+    }
     var on = navOn(route());
     $('#nav').innerHTML = navList().map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '"' + (on === n[0] ? ' aria-current="page"' : '') + '>' + icon(n[0]) + n[1] + '</a>'; }).join('');
-    $('#tabs').innerHTML = navList().filter(function (n) { return TABS.indexOf(n[0]) > -1; }).map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '">' + icon(n[0]) + n[1].replace('My ', '') + '</a>'; }).join('');
+    $('#tabs').innerHTML = navList().filter(function (n) { return (isFulfillment() ? ['home', 'credit', 'deals', 'resources', 'account'] : TABS).indexOf(n[0]) > -1; }).map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '">' + icon(n[0]) + n[1].replace('My ', '') + '</a>'; }).join('');
   }
   function sampleBar() {
     return state.sample ? '<div class="sample"><span>Sample data. Nothing here is a real client or real money.</span><button data-act="clear-sample">Start empty</button></div>' : '';
@@ -1058,6 +1099,7 @@
     return '<section class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:var(--good-soft);border-color:#CDE9DA"><div style="flex:1;min-width:240px"><h2 style="margin:0">' + ready.length + ' credit client' + (ready.length === 1 ? ' is' : 's are') + ' ready for funding</h2><p style="margin:6px 0 0">Their credit work is done. Send them to funding and you earn on both.</p></div><a class="btn primary" href="#credit">Review clients</a></section>';
   }
   function creditPage() {
+    var fid = crFileId(), fc = fid && crClient(fid); if (fc) return creditFilePage(fc);
     var all = crList(), q = crUi.q.trim().toLowerCase();
     var list = all.filter(function (c) { return !q || [c.first, c.last, c.email, c.phone].join(' ').toLowerCase().indexOf(q) > -1; });
     var active = all.filter(function (c) { return c.stage < 8; }).length, removed = all.reduce(function (t, c) { return t + crRemoved(c); }, 0);
@@ -1075,7 +1117,7 @@
       + '<p style="color:var(--muted);font-size:14px;margin-top:14px">Credit repair is partner-only. Our team never contacts your clients; questions and updates come to you here.</p>';
   }
   function crClient(id) { return crList().filter(function (c) { return String(c.id) === String(id); })[0]; }
-  function crOpen(id) { crUi.open = id; var c = crClient(id); if (!c) return; renderCredit(c); var dr = $('#drawer'); if (!dr.open) dr.showModal(); }
+  function crOpen(id) { if (!crClient(id)) return; crUi.tab = 'items'; var dr = $('#drawer'); if (dr.open) dr.close(); if (location.hash === '#credit?id=' + id) render(); else location.hash = '#credit?id=' + id; }
   function renderCredit(c) {
     var dr = $('#drawer'), y = dr.scrollTop;
     dr.setAttribute('data-cr', c.id); dr.removeAttribute('data-id');
@@ -1108,6 +1150,64 @@
       + '</div>';
     dr.scrollTop = y;
   }
+  /* Full-page client file, opened at #credit?id=N */
+  function crFileId() { var m = /^#credit\?id=(\d+)/.exec(location.hash || ''); return m ? m[1] : null; }
+  function crDueDate(c) { var r = (c.credit_rounds || []).slice().sort(function (a, b) { return b.n - a.n; })[0]; if (!r) return null; var d = new Date(r.mailed_at); d.setDate(d.getDate() + 35); return { round: r, due: d, day: Math.max(1, Math.round((Date.now() - new Date(r.mailed_at).getTime()) / 86400000)) }; }
+  function crActivity(c) {
+    var ev = [{ at: c.created_at, tone: 'brand', text: 'Client submitted', sub: '' }];
+    (c.credit_rounds || []).forEach(function (r) { var d = new Date(r.mailed_at); d.setDate(d.getDate() + 35); ev.push({ at: new Date(r.mailed_at).toISOString(), tone: 'warn', text: 'Round ' + r.n + ' letters mailed', sub: r.letters + ' letters · replies due ' + date(d.toISOString()) }); });
+    (c.credit_docs || []).forEach(function (d) { if (d.path) ev.push({ at: d.created_at, tone: d.status === 'verified' ? 'good' : 'brand', text: esc(d.name || d.kind) + (d.status === 'verified' ? ' verified' : d.status === 'rejected' ? ' needs a new copy' : ' uploaded'), sub: d.uploaded_by === 'team' ? 'Added by our team' : 'Uploaded by you' }); });
+    (c.credit_messages || []).forEach(function (m) { ev.push({ at: m.created_at, tone: m.sender === 'team' ? 'good' : 'muted', text: (m.sender === 'team' ? 'Our team replied: ' : 'You asked: ') + '“' + esc(m.body.length > 90 ? m.body.slice(0, 90) + '…' : m.body) + '”', sub: '' }); });
+    if (c.deal_id) { var d = state.deals.filter(function (x) { return String(x.id) === String(c.deal_id); })[0]; ev.push({ at: d ? d.created : c.updated_at, tone: 'good', text: 'Sent to funding', sub: 'Now in My Deals' }); }
+    if (c.graduated_at) ev.push({ at: c.graduated_at, tone: 'good', text: 'Graduated', sub: 'Credit repair complete' });
+    return ev.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+  }
+  function crFeed(list) { return list.length ? '<div class="cr-feed">' + list.map(function (e) { return '<div><i class="t-' + e.tone + '"></i><div>' + e.text + '<small>' + date(e.at) + (e.sub ? ' · ' + e.sub : '') + '</small></div></div>'; }).join('') + '</div>' : '<p style="color:var(--muted)">Nothing yet.</p>'; }
+  function crUpdateText(c) {
+    var rem = crRemoved(c), tot = crItems(c).length, due = crDueDate(c), L = [];
+    L.push('Hi ' + c.first + ', here is where your credit repair stands.');
+    L.push('Step ' + c.stage + ' of 8: ' + CR_STAGES[c.stage - 1] + '.');
+    if (tot) L.push(rem + ' of ' + tot + ' negative items removed so far.');
+    var sc = [['Equifax', 'eq'], ['Experian', 'ex'], ['TransUnion', 'tu']].filter(function (b) { return c[b[1] + '_now'] != null; }).map(function (b) { var g = c[b[1] + '_start'] != null ? c[b[1] + '_now'] - c[b[1] + '_start'] : 0; return b[0] + ' ' + c[b[1] + '_now'] + (g ? ' (' + (g > 0 ? '+' : '') + g + ')' : ''); });
+    if (sc.length) L.push('Scores: ' + sc.join(', ') + '.');
+    if (due && c.stage >= 4 && c.stage <= 6) L.push('Round ' + due.round.n + ' letters went out ' + date(new Date(due.round.mailed_at).toISOString()) + '. The bureaus should reply by ' + date(due.due.toISOString()) + '.');
+    if (state.profile.company) L.push('– ' + state.profile.company);
+    return L.join('\n');
+  }
+  function creditFilePage(c) {
+    var tab = crUi.print ? 'all' : (crUi.tab || 'items'), due = crDueDate(c), inRound = due && c.stage >= 4 && c.stage <= 6;
+    var steps = CR_STAGES.map(function (s, i) { var n = i + 1, done = n < c.stage || c.stage === 8, on = n === c.stage && c.stage < 8; return '<li class="' + (done ? 'done' : on ? 'on' : '') + '"><span>' + (done ? '✓' : n) + '</span><b>' + s + '</b><small>' + (on ? (inRound ? 'Day ' + Math.min(due.day, 99) + ' of ~35' : 'In progress') : done ? 'Done' : '–') + '</small></li>'; }).join('');
+    var bureau = [['Equifax', 'eq'], ['Experian', 'ex'], ['TransUnion', 'tu']].map(function (b) { var now = c[b[1] + '_now'], st = c[b[1] + '_start'], g = now != null && st != null ? now - st : null; return '<div class="card kpi"><span>' + b[0] + '</span><strong>' + (now == null ? '–' : now) + (g ? ' <small class="' + (g > 0 ? 'up' : 'down') + '">' + (g > 0 ? '▲' : '▼') + Math.abs(g) + '</small>' : '') + '</strong></div>'; }).join('')
+      + '<div class="card kpi"><span>Negative items</span><strong>' + crRemoved(c) + ' <small class="of">removed of ' + crItems(c).length + '</small></strong></div>';
+    var items = crItems(c).length ? '<div class="tbl"><table><thead><tr><th>Account / item</th><th class="hide-sm">Type</th><th>Equifax</th><th>Experian</th><th>TransUnion</th><th class="num">Round</th></tr></thead><tbody>' + crItems(c).map(function (i) {
+      function s(k) { var x = CR_STATUS[i[k]] || CR_STATUS.na; return '<span class="cr-bl">' + k.toUpperCase() + '</span><span class="pill ' + x[1] + '">' + x[0] + '</span>'; }
+      return '<tr><td><span class="main">' + esc(i.creditor) + '</span><span class="sub">' + (i.acct ? esc(i.acct) : '') + (i.acct && i.amount ? ' · ' : '') + (i.amount ? money(i.amount) : '') + '</span></td><td class="hide-sm">' + esc(i.kind) + '</td><td>' + s('eq') + '</td><td>' + s('ex') + '</td><td>' + s('tu') + '</td><td class="num">R' + i.round + '</td></tr>';
+    }).join('') + '</tbody></table></div>' : '<div class="card empty"><h3>No items yet</h3><p>Our team adds the disputed items after the audit.</p></div>';
+    var docs = '<section class="card"><div class="cr-docs">' + (c.credit_docs || []).map(function (d) {
+      var st = { missing: ['Needed', 'warn'], review: ['In review', ''], verified: ['Verified', 'good'], rejected: ['Please re-upload', 'bad'] }[d.status];
+      var up = d.status === 'missing' || d.status === 'rejected' ? '<label class="btn small" style="cursor:pointer">Upload<input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic" data-cr-upload="' + esc(d.kind) + '" data-id="' + c.id + '" hidden></label>' : '';
+      return '<div class="cr-doc"><span>' + esc(d.name || d.kind) + '</span><span class="pill ' + st[1] + '">' + st[0] + '</span>' + up + '</div>';
+    }).join('') + '</div></section>';
+    var nm = (c.credit_messages || []).length;
+    var msgs = '<section class="card"><div class="cr-thread">' + ((c.credit_messages || []).slice().sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(function (m) {
+      return '<div class="cr-msg ' + (m.sender === 'partner' ? 'me' : '') + '"><small>' + (m.sender === 'partner' ? 'You' : 'Fulfillment team' + (m.sender_name ? ' · ' + esc(m.sender_name) : '')) + ' · ' + date(m.created_at) + '</small><p>' + esc(m.body) + '</p></div>';
+    }).join('') || '<p style="color:var(--muted)">No messages yet. Ask our team anything about this client.</p>') + '</div><form data-form="cr-msg" data-id="' + c.id + '" class="form-sec"><div class="field"><label for="cr-msg-t">Message our team</label><textarea id="cr-msg-t" name="text" maxlength="2000" required placeholder="Ask a question or share an update"></textarea></div><button class="btn primary" style="align-self:flex-start">Send</button></form></section>';
+    var act = crActivity(c);
+    var fund = c.deal_id ? '<p>In funding: ' + crFunding(c) + '</p><a href="#deals" style="font-weight:600">Open My Deals</a>'
+      : crReady(c) ? '<p>Their credit work is done. Send them to funding and earn 50% of the funding fee.</p><button class="btn primary" data-act="cr-fund" data-id="' + c.id + '">Send to funding</button>'
+      : '<p style="color:var(--muted)">Opens when the client reaches Results review.</p>';
+    var TABS = [['items', 'Disputed items'], ['activity', 'Activity timeline'], ['docs', 'Documents (' + (c.credit_docs || []).length + ')'], ['msgs', 'Messages (' + nm + ')']];
+    var body = tab === 'all' ? '<h2 class="cr-h">Disputed items</h2>' + items + '<h2 class="cr-h">Activity</h2><section class="card">' + crFeed(act) + '</section>'
+      : tab === 'activity' ? '<section class="card">' + crFeed(act) + '</section>' : tab === 'docs' ? docs : tab === 'msgs' ? msgs : items;
+    var ini = ((c.first || ' ')[0] + (c.last || ' ')[0]).toUpperCase();
+    return '<div class="head cr-file-head"><div class="cr-who"><span class="cr-av">' + esc(ini) + '</span><div><h1>' + esc(c.first + ' ' + c.last) + '</h1><p><a href="#credit">Credit Clients</a> › ' + esc(c.first + ' ' + c.last) + ' · Client since ' + date(c.created_at) + '</p></div></div>'
+      + '<div class="cr-actions"><button class="btn" data-act="cr-msgteam">Message team</button><button class="btn" data-act="cr-share" data-id="' + c.id + '">Share update with client</button><button class="btn primary" data-act="cr-report">Progress report</button></div></div>'
+      + '<section class="card"><div class="card-head"><h2>Client journey</h2><span class="pill ' + (c.stage >= 7 ? 'good' : 'warn') + '">Stage ' + c.stage + ' of 8 · ' + CR_STAGES[c.stage - 1] + '</span>' + (inRound ? '<span class="cr-due">Bureau replies due ' + date(due.due.toISOString()) + '</span>' : '') + '</div><ol class="cr-journey">' + steps + '</ol></section>'
+      + '<div class="cr-kpis">' + bureau + '</div>'
+      + (tab === 'all' ? '' : '<div class="cr-tabs" role="tablist">' + TABS.map(function (t) { return '<button role="tab" data-act="cr-tab" data-v="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '"' + (tab === t[0] ? ' aria-selected="true"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>')
+      + '<div class="cr-cols"><div class="stack">' + body + '</div><div class="stack cr-side"><section class="card"><h2>Recent activity</h2>' + crFeed(act.slice(0, 5)) + '</section><section class="card form-sec"><h2>Funding</h2>' + fund + '</section>'
+      + '<p class="cr-lock">Credit repair is partner-only. Our team never contacts your client; questions and updates go through you.</p></div></div>';
+  }
   function crRefresh() { return loadCredit().then(function () { if (route() === 'credit' || route() === 'home') rerenderKeep(); var dr = $('#drawer'); if (dr.open && dr.getAttribute('data-cr')) { var c = crClient(dr.getAttribute('data-cr')); if (c) renderCredit(c); } }); }
   function crAddForm() {
     var m = $('#modal');
@@ -1123,6 +1223,10 @@
     var el = e.target.closest('[data-act^="cr-"]'); if (!el) return;
     var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
     if (act === 'cr-add') crAddForm();
+    else if (act === 'cr-tab') { crUi.tab = el.getAttribute('data-v'); rerenderKeep(); }
+    else if (act === 'cr-msgteam') { crUi.tab = 'msgs'; rerenderKeep(); var ta = document.getElementById('cr-msg-t'); if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); } }
+    else if (act === 'cr-report') { crUi.print = true; rerenderKeep(); window.print(); crUi.print = false; rerenderKeep(); }
+    else if (act === 'cr-share') { var sc = crClient(id); if (!sc) return; var txt = crUpdateText(sc); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('Update copied. Paste it into a text or email to your client.'); }, function () { window.prompt('Copy this update for your client:', txt); }); }
     else if (act === 'cr-open') crOpen(id);
     else if (act === 'cr-fund') {
       e.stopPropagation();

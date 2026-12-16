@@ -560,6 +560,9 @@
     var nNew = cnt([1]), nRev = cnt([2, 3, 4]), nOff = cnt([5, 6, 7, 8, 9]), nDone = cnt([10]);
     var tile = function (ic, label, n, sub) { return '<a class="card dash-tile" href="#deals"><span class="dash-ic">' + ic + '</span><span class="dash-l">' + label + '</span><strong>' + n + '</strong><small>' + sub + '</small></a>'; };
     return '<div class="head"><div><h1>Partner Dashboard</h1><p>' + (name && !state.sample ? 'Welcome back, ' + esc(name) + '. ' : '') + 'Send a business owner our way. We handle the rest and you get paid.</p></div><button class="btn primary" data-act="add-lead">' + icon('plus') + 'Add a lead</button></div>'
+      + '<div class="grid kpis home-kpis"><div class="card kpi lead"><span>Your commission</span><strong>' + money(earned) + '</strong><small>' + (est ? money(est) + ' estimated · ' : '') + money(paid) + ' paid so far</small></div>'
+      + '<div class="card kpi"><span>Accepted by your clients</span><strong>' + money(funded) + '</strong></div>'
+      + '<div class="card kpi"><span>Leads in progress</span><strong>' + open.length + '</strong></div></div>'
       + '<div class="dash-top"><section class="card"><div class="card-head"><h2>Application activity</h2><span class="pill plain">Leads sent, last 12 weeks</span></div><div class="chart" id="chart"></div></section>'
       + '<section class="card"><div class="card-head"><h2>Pipeline overview</h2></div>' + donut([['In review', nRev, '#0B1F3A'], ['Offers received', nOff, '#2563EB'], ['Completed', nDone, '#A9C2F7']]) + '</section></div>'
       + '<div class="dash-tiles">'
@@ -568,9 +571,6 @@
       + tile('<svg viewBox="0 0 24 24"><path d="M12 3l2.3 2 3-.3.9 2.9 2.6 1.6-1 2.8 1 2.8-2.6 1.6-.9 2.9-3-.3L12 21l-2.3-2-3 .3-.9-2.9L3.2 14.8l1-2.8-1-2.8 2.6-1.6.9-2.9 3 .3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>', 'Offers received', nOff, 'Offers and contracts')
       + tile('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>', 'Completed', nDone, 'Funded')
       + '</div>'
-      + '<div class="grid kpis home-kpis"><div class="card kpi lead"><span>Your commission</span><strong>' + money(earned) + '</strong><small>' + (est ? money(est) + ' estimated · ' : '') + money(paid) + ' paid so far</small></div>'
-      + '<div class="card kpi"><span>Accepted by your clients</span><strong>' + money(funded) + '</strong></div>'
-      + '<div class="card kpi"><span>Leads in progress</span><strong>' + open.length + '</strong></div></div>'
       + '<div class="grid home-cols"><div class="stack">'
       + (attention.length ? '<section class="card attn-card"><div class="card-head"><h2>We need your help</h2></div><div class="attn">' + attention.map(function (d) { return '<button data-act="open-deal" data-id="' + d.id + '"><span class="dot"></span><span><b>' + esc(d.company) + '</b><small>' + esc(openItems(d)[0].text) + (openItems(d).length > 1 ? ' and ' + (openItems(d).length - 1) + ' more' : '') + '</small></span></button>'; }).join('') + '</div></section>' : '')
       + '<section class="card"><div class="card-head"><h2>Your leads</h2><a href="#deals" style="font-weight:600;font-size:15px">See all</a></div>'

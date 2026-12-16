@@ -176,6 +176,17 @@
   @media (max-width: 900px) { .cr-cols { grid-template-columns: minmax(0, 1fr); } .cr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cr-journey { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 16px; } .cr-journey li:nth-child(5)::before { display: none; } }
   @media (max-width: 820px) { .cr-bl { display: inline; } }
   @media print { .rail, .topbar, #tabs, .cr-actions, .cr-side, #toast { display: none !important; } .app { display: block; } .cr-cols { grid-template-columns: minmax(0, 1fr); } body { background: #fff; } }
+  /* Partner Dashboard */
+  .dash-top { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; }
+  .donut { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; } .donut svg { width: 170px; height: 170px; flex: none; }
+  .donut .dn { font: 800 30px var(--font); fill: var(--ink); } .donut .dl { font: 500 11px var(--font); fill: var(--muted); }
+  .donut ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-weight: 500; color: var(--body); } .donut li { display: flex; align-items: center; gap: 10px; } .donut i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .dash-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  .dash-tile { display: grid; grid-template-columns: 44px 1fr; gap: 4px 12px; align-items: center; text-decoration: none; color: inherit; }
+  .dash-tile:hover { border-color: var(--brand); }
+  .dash-ic { width: 44px; height: 44px; border-radius: 10px; background: var(--brand-soft); color: var(--brand-dark); display: grid; place-items: center; } .dash-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .dash-l { font-weight: 700; color: var(--ink); } .dash-tile strong { grid-column: 1 / -1; font-size: 40px; line-height: 1.1; font-weight: 800; color: var(--brand); } .dash-tile small { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+  @media (max-width: 1160px) { .dash-top { grid-template-columns: minmax(0, 1fr); } .dash-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .pill.plain { background: var(--soft); color: var(--muted); }
   .board tr.me td { background: var(--brand-soft); } .board tr.me td .main { color: var(--brand-dark); }
   .board td.rank { width: 56px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; } .board tbody tr { cursor: default; }
@@ -545,7 +556,18 @@
     var attention = state.deals.filter(function (d) { return isOpen(d) && openItems(d).length; });
     var L = links(), name = state.profile.first, signed = state.partners.filter(function (p) { return p.status === 'Signed'; }).length;
     var recent = mine.slice().sort(function (a, b) { return String(b.created).localeCompare(String(a.created)); }).slice(0, 6);
-    return '<div class="head"><div><h1>' + (name && !state.sample ? 'Welcome back, ' + esc(name) : 'Your partner dashboard') + '</h1><p>Send a business owner our way. We handle the rest and you get paid.</p></div><button class="btn primary" data-act="add-lead">' + icon('plus') + 'Add a lead</button></div>'
+    var cnt = function (st) { return mine.filter(function (d) { return st.indexOf(d.stage) > -1; }).length; };
+    var nNew = cnt([1]), nRev = cnt([2, 3, 4]), nOff = cnt([5, 6, 7, 8, 9]), nDone = cnt([10]);
+    var tile = function (ic, label, n, sub) { return '<a class="card dash-tile" href="#deals"><span class="dash-ic">' + ic + '</span><span class="dash-l">' + label + '</span><strong>' + n + '</strong><small>' + sub + '</small></a>'; };
+    return '<div class="head"><div><h1>Partner Dashboard</h1><p>' + (name && !state.sample ? 'Welcome back, ' + esc(name) + '. ' : '') + 'Send a business owner our way. We handle the rest and you get paid.</p></div><button class="btn primary" data-act="add-lead">' + icon('plus') + 'Add a lead</button></div>'
+      + '<div class="dash-top"><section class="card"><div class="card-head"><h2>Application activity</h2><span class="pill plain">Leads sent, last 12 weeks</span></div><div class="chart" id="chart"></div></section>'
+      + '<section class="card"><div class="card-head"><h2>Pipeline overview</h2></div>' + donut([['In review', nRev, '#0B1F3A'], ['Offers received', nOff, '#2563EB'], ['Completed', nDone, '#A9C2F7']]) + '</section></div>'
+      + '<div class="dash-tiles">'
+      + tile('<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>', 'New inquiries', nNew, 'Just sent in')
+      + tile('<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>', 'In review', nRev, 'Packaging and underwriting')
+      + tile('<svg viewBox="0 0 24 24"><path d="M12 3l2.3 2 3-.3.9 2.9 2.6 1.6-1 2.8 1 2.8-2.6 1.6-.9 2.9-3-.3L12 21l-2.3-2-3 .3-.9-2.9L3.2 14.8l1-2.8-1-2.8 2.6-1.6.9-2.9 3 .3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>', 'Offers received', nOff, 'Offers and contracts')
+      + tile('<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>', 'Completed', nDone, 'Funded')
+      + '</div>'
       + '<div class="grid kpis home-kpis"><div class="card kpi lead"><span>Your commission</span><strong>' + money(earned) + '</strong><small>' + (est ? money(est) + ' estimated · ' : '') + money(paid) + ' paid so far</small></div>'
       + '<div class="card kpi"><span>Accepted by your clients</span><strong>' + money(funded) + '</strong></div>'
       + '<div class="card kpi"><span>Leads in progress</span><strong>' + open.length + '</strong></div></div>'
@@ -558,6 +580,12 @@
       + packageCard() + boardCard() + levelCard() + newsCard()
       + '<section class="card"><h2>Your network</h2><p style="margin-top:6px"><b style="color:var(--ink)">' + signed + '</b> signed partner' + (signed === 1 ? '' : 's') + '. You earn an override when they get a client funded.</p>' + linkRow('Invite other partners here', L.partner, 'l-partner') + '</section>'
       + '</div></div>';
+  }
+  function donut(parts) {
+    var total = parts.reduce(function (t, x) { return t + x[1]; }, 0), R = 54, C = 2 * Math.PI * R, off = 0;
+    var arcs = total ? parts.filter(function (x) { return x[1]; }).map(function (x) { var len = C * x[1] / total, a = '<circle cx="80" cy="80" r="' + R + '" fill="none" stroke="' + x[2] + '" stroke-width="30" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 80 80)"/>'; off += len; return a; }).join('') : '<circle cx="80" cy="80" r="' + R + '" fill="none" stroke="#E6EAF1" stroke-width="30"/>';
+    return '<div class="donut"><svg viewBox="0 0 160 160" role="img" aria-label="Pipeline: ' + parts.map(function (x) { return x[0] + ' ' + x[1]; }).join(', ') + '">' + arcs + '<text x="80" y="78" text-anchor="middle" class="dn">' + total + '</text><text x="80" y="96" text-anchor="middle" class="dl">in pipeline</text></svg>'
+      + '<ul>' + parts.map(function (x) { return '<li><i style="background:' + x[2] + '"></i>' + x[0] + ' (' + x[1] + ')</li>'; }).join('') + '</ul></div>';
   }
   function packageDone() { try { return localStorage.getItem('tbf-package-done') === '1'; } catch (e) { return false; } }
   function packageCard() {
@@ -579,7 +607,7 @@
   }
   function drawChart() {
     var box = $('#chart'); if (!box) return;
-    var weeks = 8, W = 640, H = 200, L = 28, B = 26, T = 10, counts = [], labels = [];
+    var weeks = 12, W = 640, H = 220, L = 28, B = 26, T = 10, counts = [], labels = [];
     var now = Date.now(), wk = 7 * 864e5;
     for (var i = weeks - 1; i >= 0; i--) {
       var hi = now - i * wk, lo = hi - wk;

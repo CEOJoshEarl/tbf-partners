@@ -366,6 +366,12 @@
     var cls = d.stage === 10 ? 'good' : d.stage === 0 ? 'bad' : '';
     return '<span class="pill ' + cls + '">' + esc(STAGES[d.stage]) + '</span>';
   }
+  function pairSel(name, label, pairs, cur) { return '<div class="field full"><label for="a-' + name + '">' + label + '</label><select id="a-' + name + '" name="' + name + '"><option value="">Choose one</option>' + pairs.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></div>'; }
+  /* Partners who haven't told us what they do get a nudge on Home, so their marketing matches their work. */
+  function professionBanner() {
+    if (!state || state.sample || state.profile.profession) return '';
+    return '<section class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="margin:0">What do you do?</h2><p style="margin:6px 0 0">Tell us your line of work and we\'ll send you referral tips made for it.</p></div><a class="btn primary" href="#account">Add it to my account</a></section>';
+  }
   function options(list, sel, blank) {
     return (blank ? '<option value="">' + esc(blank) + '</option>' : '') + list.map(function (v) { return '<option' + (v === sel ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
   }
@@ -407,7 +413,7 @@
       var i = 0;
       state = {
         sample: false, funding: x[6].data || [], products: x[7].data || [], board: { cur: x[8].data || [] }, settings: (x[9].data || []).reduce(function (o, r) { o[r.key] = r.value; return o; }, {}),
-        profile: { first: me.first || '', last: me.last || '', email: me.email || '', phone: me.phone || '', company: me.company || '', code: me.code, high: !!me.high_volume, fulfillment: !!me.fulfillment },
+        profile: { first: me.first || '', last: me.last || '', email: me.email || '', phone: me.phone || '', company: me.company || '', code: me.code, high: !!me.high_volume, fulfillment: !!me.fulfillment, profession: me.profession || '', profession_other: me.profession_other || '', client_volume: me.client_volume || '', client_needs: me.client_needs || '' },
         site: Object.assign(defaultSite(), me.site || {}), done: me.done || [],
         news: (x[5].data || []).map(function (n) { return { at: n.created_at, text: n.text, author: n.author || '' }; }),
         deals: (x[1].data || []).map(mapDeal).concat(net),
@@ -1013,7 +1019,9 @@
       + '<div class="field"><label for="a-first">First name</label><input id="a-first" name="first" value="' + esc(p.first) + '"></div><div class="field"><label for="a-last">Last name</label><input id="a-last" name="last" value="' + esc(p.last) + '"></div>'
       + '<div class="field"><label for="a-email">Email</label><input id="a-email" type="email" name="email" value="' + esc(p.email) + '"></div><div class="field"><label for="a-phone">Phone</label><input id="a-phone" type="tel" name="phone" value="' + esc(p.phone) + '"></div>'
       + '<div class="field full"><label for="a-company">Company</label><input id="a-company" name="company" value="' + esc(p.company) + '"></div>'
-      + '</div><button class="btn primary" style="align-self:flex-start">Save changes</button></form>'
+      + pairSel('profession', 'What do you do?', PROFESSIONS, p.profession) + '<div class="field full" data-f="profession_other"' + (p.profession === 'other' ? '' : ' hidden') + '><label for="a-profession_other">Tell us what you do</label><input id="a-profession_other" name="profession_other" maxlength="100" value="' + esc(p.profession_other) + '"></div>'
+      + pairSel('client_volume', 'How many business owners do you work with in a month?', CLIENT_VOLUME, p.client_volume) + pairSel('client_needs', 'What do your clients need most?', CLIENT_NEEDS, p.client_needs)
+      + '</div><p style="color:var(--muted);font-size:14px;margin:0">We use this to send you tips and tools made for your line of work.</p><button class="btn primary" style="align-self:flex-start">Save changes</button></form>'
       + '<div class="stack"><section class="card"><div class="card-head"><h2>Your links</h2><span class="pill plain">Code ' + esc(p.code) + '</span></div>' + linkRow('Send business owners here', L.biz, 'al-biz') + linkRow('Invite other partners here', L.partner, 'al-partner') + '</section>'
       + '<section class="card form-sec"><h2>How you get paid</h2><p>You earn a share of the fee we collect on each client you refer who gets funded. Your rate locks on each client when you send them in.</p>' + rateTable() + '<p>Partners who fund 10 or more clients in a month move to the high volume rate. You also earn an override on funded deals from partners you bring in.</p><p>We usually collect a success fee from the client after funding. Sometimes a lender partner pays us instead, and we will tell you when that happens.</p><p><a href="' + SITE + '/terms-of-use" target="_blank" rel="noopener">Terms of use</a> · <a href="' + SITE + '/privacy-policy" target="_blank" rel="noopener">Privacy policy</a></p></section>'
       + (LIVE ? '<section class="card form-sec"><h2>Your login</h2><p>' + esc(p.email) + '</p><button class="btn small" style="align-self:flex-start" data-act="logout">Log out</button>' + (isTeamUser ? '<label class="switch" style="padding:0"><span>Team view</span><input type="checkbox" data-act="team"' + (state.team ? ' checked' : '') + '></label>' : '') + '</section></div></div>' : '<section class="card form-sec"><h2>Preview tools</h2><label class="switch" style="padding:0"><span>Team view</span><input type="checkbox" data-act="team"' + (state.team ? ' checked' : '') + '></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-act="restore-sample">Load sample data</button><button class="btn small" data-act="clear-sample">Start empty</button></div></section></div></div>');
@@ -1150,7 +1158,7 @@
       sb.rpc('credit_send_message', { p_client: +f.getAttribute('data-id'), p_text: t }).then(function (r) { if (r.error) { toast('That did not send. Please try again.'); return; } toast('Sent to our team'); return crRefresh(); });
     }
   });
-  var PAGES = { home: function () { return homePage().replace('<div class="grid kpis home-kpis">', creditBanner() + '<div class="grid kpis home-kpis">'); }, credit: creditPage, deals: dealsPage, partners: partnersPage, website: websitePage, training: trainingPage, resources: resourcesPage, collateral: collateralPage, emails: emailsPage, social: socialPage, guide: guidePage, qualifier: qualifierPage, account: accountPage, leaderboard: leaderboardPage };
+  var PAGES = { home: function () { return homePage().replace('<div class="grid kpis home-kpis">', professionBanner() + creditBanner() + '<div class="grid kpis home-kpis">'); }, credit: creditPage, deals: dealsPage, partners: partnersPage, website: websitePage, training: trainingPage, resources: resourcesPage, collateral: collateralPage, emails: emailsPage, social: socialPage, guide: guidePage, qualifier: qualifierPage, account: accountPage, leaderboard: leaderboardPage };
 
   $('#drawer').addEventListener('close', function () { this.removeAttribute('data-cr'); });
   /* ---------- Events ---------- */
@@ -1240,10 +1248,12 @@
       ['biz', 'partner'].forEach(function (k) { ['pixel', 'ga', 'uet', 'fb'].forEach(function (n) { state.site.tracking[k][n] = f['t-' + k + '-' + n].value.trim(); }); });
       save(); push(function () { return sb.from('partners').update({ site: state.site }).eq('id', userId); }); toast('Saved');
     } else if (kind === 'profile') {
-      ['first', 'last', 'email', 'phone', 'company'].forEach(function (n) { state.profile[n] = f[n].value.trim(); });
-      save(); push(function () { var q = state.profile; return sb.from('partners').update({ first: q.first, last: q.last, phone: q.phone, company: q.company }).eq('id', userId); }); toast('Saved');
+      ['first', 'last', 'email', 'phone', 'company', 'profession', 'profession_other', 'client_volume', 'client_needs'].forEach(function (n) { state.profile[n] = f[n].value.trim(); });
+      if (state.profile.profession !== 'other') state.profile.profession_other = '';
+      save(); push(function () { var q = state.profile; return sb.from('partners').update({ first: q.first, last: q.last, phone: q.phone, company: q.company, profession: q.profession || null, profession_other: q.profession_other || null, client_volume: q.client_volume || null, client_needs: q.client_needs || null }).eq('id', userId); }); toast('Saved');
     }
   });
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'a-profession') { var b = document.querySelector('[data-f="profession_other"]'); if (b) b.hidden = e.target.value !== 'other'; } });
   window.addEventListener('hashchange', render);
   if (!LIVE) render();
   else {

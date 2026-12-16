@@ -55,6 +55,30 @@ var TOP_INDUSTRIES = ['Healthcare', 'Construction', 'Restaurants', 'Trucking and
 var SCORES = ['720+', '680 - 719', '650 - 679', '600 - 649', '599 or Below'];
 var TIB = ['Less Than 6 Months', '1 Year', '2 Years', '3 Years', '4 Years', '5 Years', '6 Years', '7 Years', '8 Years', '9 Years', '10+ Years'];
 var SALES = ['Under $5,000', '$5,000 - $10,000', '$10,000 - $30,000', '$30,000 - $85,000', '$85,000 - $150,000', '$150,000 - $250,000', '$250,000 - $500,000', '$500,000 - $850,000', '$850,000 +'];
+/* What an affiliate does for a living. The slug is stored and becomes a GHL tag (profession-<slug>); labels are [English, Spanish]. */
+var PROFESSIONS = [
+  ['tax-pro', 'Tax professional / Tax preparer', 'Profesional de impuestos / Preparador'],
+  ['accountant', 'Accountant / CPA / Bookkeeper', 'Contador / CPA / Tenedor de libros'],
+  ['credit-repair', 'Credit repair company / Credit specialist', 'Empresa de reparación de crédito'],
+  ['funding', 'Funding company / Lender', 'Empresa de financiamiento / Prestamista'],
+  ['broker', 'Business loan broker / ISO', 'Corredor de préstamos comerciales / ISO'],
+  ['loan-officer', 'Loan officer / Mortgage', 'Oficial de préstamos / Hipotecas'],
+  ['banker', 'Banker / Credit union', 'Banquero / Cooperativa de crédito'],
+  ['real-estate', 'Real estate agent / Investor', 'Agente de bienes raíces / Inversionista'],
+  ['insurance', 'Insurance agent', 'Agente de seguros'],
+  ['financial-advisor', 'Financial advisor / Planner', 'Asesor financiero'],
+  ['coach', 'Business coach / Consultant', 'Coach de negocios / Consultor'],
+  ['attorney', 'Attorney / Legal', 'Abogado / Legal'],
+  ['merchant-services', 'Merchant services / Payment processing', 'Servicios de procesamiento de pagos'],
+  ['marketing', 'Marketing agency / Web designer', 'Agencia de marketing / Diseñador web'],
+  ['payroll-hr', 'Payroll / HR / Business services', 'Nómina / Recursos humanos / Servicios'],
+  ['influencer', 'Social media influencer / Content creator', 'Influencer / Creador de contenido'],
+  ['business-owner', 'Business owner', 'Dueño de negocio'],
+  ['other', 'Other', 'Otro']
+];
+var CLIENT_VOLUME = [['1-5', '1 to 5', '1 a 5'], ['6-20', '6 to 20', '6 a 20'], ['21-50', '21 to 50', '21 a 50'], ['51-100', '51 to 100', '51 a 100'], ['100+', 'More than 100', 'Más de 100']];
+var CLIENT_NEEDS = [['funding', 'Business funding', 'Financiamiento para negocios'], ['credit', 'Credit repair', 'Reparación de crédito'], ['both', 'Both', 'Ambos'], ['unsure', 'Not sure yet', 'Aún no sé']];
+function professionLabel(slug, other) { var p = PROFESSIONS.filter(function (x) { return x[0] === slug; })[0]; return !p ? '' : slug === 'other' && other ? 'Other: ' + other : p[1]; }
 var US_STATES = 'AL AK AZ AR CA CO CT DC DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
 var INDUSTRIES = 'Accountant / CPA / Bookkeeper|Adult|Advertising|Aerospace / Defense|Agent Investor / Venture Capital|Agriculture|Apparel|Asset Based Lending|Attorney|Auction|Auto|Auto Repair|Auto Sales|Aviation|Banking|Bar / Nightclub|Beauty / Nail Salon|Biotechnology|Broker|Broker / Re-Sellers - Coin, Ticket, Pawn Shop|Business Consultant|Business Credit|Business Services|Call Center|Cannabis|Car Rental|Casino / Gambling / Sports Clubs|Cell Phone Sales|CFO|Chemicals|Cleaning|Commercial Real Estate|Communications|Construction|Consulting|Contractor - General|Contractor - Painting|Contractor - Paving|Contractor - Plumbing|Contractor - Roofing|Convenience Store|Courier Service|Credit Repair|Day Care / Child Care|Dental|Design|Detective|Dry Cleaner|E-Commerce - Holds Inventory|E-Commerce - No Inventory / Drop Shipping|Education|Electrician|Electronics|Electronic Sales|Energy|Engineering|Entertainment|Environmental|Environmental Services|Equipment Dealer / Reseller / Broker|Equipment Rental|Equipment Sales|Equipment Service / Repair|Farming / Agriculture|Finance|Financial Advisor|Financial - Collection / Money Services|Financial Services|Fire Arms / Ammunition|Fitness Center|Florist|Food / Beverage|Fuel Delivery|Funeral Home|Furniture Store|Gas Station|Government|Grocery Store|Healthcare|Home Healthcare|Hospitality|Human Resources|HVAC|Import / Export|Insurance|Janitorial|Junk Yard|Landscaping|Lead Gen|Legal Services / Law Firm|Liquor Store|Logging|Machinery|Manufacturing|Marketing|Massage Therapy|Media|Medical|Medical Spa|Medical Training|Merchant Processing|Mineral / Oil Mining Exploration|Non for Profit|Nursery|Optometrist|Payroll|Pest Control|Pet Groomer|Pharmacy|Photography|Plastic Surgeon|Plumbing|Primary Care|Printing|Professional Services|Property Management|Real Estate|Realtor|Recreation|Religious Institute|Restaurant|Retail|Salon|SBA|School/Education|Security|Shipping|Sign Language Interpretation|Smoke / Tobacco / Vape shops|Staffing|Storage|Technology|Telecommunications|Towing|Transportation|Travel|Trucking|Uber / Lyft / Taxi|Utilities|Veterinarian|Waste Management|Wholesale / Distributor|Window Tinting|Other'.split('|');
 

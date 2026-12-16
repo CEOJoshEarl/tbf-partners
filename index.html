@@ -984,7 +984,7 @@
   }
   function guidePage() {
     return '<div class="head"><div><a href="#resources" style="font-weight:600;font-size:15px">Back to Resources</a><h1 style="margin-top:6px">Product guide</h1><p>What we can help a business owner with.</p></div><button class="btn primary" data-act="add-lead">' + icon('plus') + 'Add a lead</button></div>'
-      + '<section class="card form-sec"><h2>Who we can fund</h2><div class="fields"><div><h3>General minimums</h3><ul style="margin:8px 0 0;padding-left:20px">' + GENERAL_MINS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div><div><h3>Top industries</h3><p style="margin-top:8px">' + TOP_INDUSTRIES.map(esc).join(', ') + '</p></div></div></section>'
+      + '<section class="card form-sec"><h2>Who we can fund</h2><div class="fields"><div><h3>No-doc programs</h3><p style="margin:8px 0 14px">' + esc(NO_DOC) + '</p><h3>Programs based on business revenue</h3><ul style="margin:8px 0 0;padding-left:20px">' + GENERAL_MINS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div><div><h3>Top industries</h3><p style="margin-top:8px">' + TOP_INDUSTRIES.map(esc).join(', ') + '</p></div></div></section>'
       + '<div class="grid cards-3">' + PRODUCTS.filter(function (p) { return p.name.indexOf('Unsure') !== 0; }).concat(GUIDE_EXTRA).map(function (p) {
         var r = REQS[p.name];
         function list(t, a) { return a && a.length ? '<div class="mins"><b style="color:var(--ink)">' + t + '</b><ul style="margin:4px 0 0;padding-left:18px">' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : ''; }

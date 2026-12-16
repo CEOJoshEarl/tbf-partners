@@ -354,6 +354,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <script src="shared.js"></script>
+<script src="qr.js"></script>
+<script src="flyers.js"></script>
 <script>
 (function () {
   var ICON = {
@@ -845,61 +847,15 @@
   function seg(act, value, list) { return '<div class="seg" role="group">' + list.map(function (o) { return '<button data-act="' + act + '" data-v="' + o[0] + '" class="' + (value === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
 
   /* Flyers are drawn on a canvas so each one can be saved as an image with the partner's own details on it. */
-  var FLYERS = [
-    ['ar', 'p', 'Accounts Receivable Financing', 'Get cash now for invoices your customers have not paid yet.', 'Financiamiento de cuentas por cobrar', 'Obtenga efectivo ahora por facturas que sus clientes aún no han pagado.'],
-    ['bridge', 'p', 'Bridge Loan', 'Short-term money to cover a gap until longer-term funding or a sale comes through.', 'Préstamo puente', 'Dinero a corto plazo para cubrir una brecha hasta recibir financiamiento a largo plazo o cerrar una venta.'],
-    ['loc', 'p', 'Business Line of Credit', 'A revolving limit you draw from when you need it. Pay interest on what you use.', 'Línea de crédito empresarial', 'Un límite renovable que usa cuando lo necesita. Pague interés solo por lo que utiliza.'],
-    ['cannabis', 'p', 'Cannabis Financing', 'Funding options for licensed businesses in the cannabis industry.', 'Financiamiento para cannabis', 'Opciones de financiamiento para negocios con licencia en la industria del cannabis.'],
-    ['cre', 'p', 'Commercial Real Estate Financing', 'Buy or refinance offices, retail space, warehouses and other business property.', 'Financiamiento de bienes raíces comerciales', 'Compre o refinancie oficinas, locales, almacenes y otras propiedades comerciales.'],
-    ['stack', 'p', 'Credit Card Stacking', 'Several credit cards applied for in a planned order, for a larger combined limit to use in your business.', 'Combinación de tarjetas de crédito', 'Varias tarjetas solicitadas en un orden planificado, para un mayor límite combinado para su negocio.'],
-    ['equip', 'p', 'Equipment Financing', 'A loan or lease for the machines, vehicles and technology your business runs on.', 'Financiamiento de equipos', 'Un préstamo o arrendamiento para las máquinas, vehículos y tecnología de su negocio.'],
-    ['flip', 'p', 'Fix and Flip Financing', 'Short-term real estate financing to buy, renovate and resell a property.', 'Financiamiento para comprar y renovar', 'Financiamiento inmobiliario a corto plazo para comprar, renovar y revender una propiedad.'],
-    ['franchise', 'p', 'Franchise Financing', 'Funding to buy or run a franchise, including fees, equipment and working capital.', 'Financiamiento de franquicias', 'Fondos para comprar u operar una franquicia, incluidos cuotas, equipos y capital de trabajo.'],
-    ['po', 'p', 'Purchase Order Financing', 'Pay your supplier and fill a confirmed customer order you could not otherwise cover.', 'Financiamiento de órdenes de compra', 'Pague a su proveedor y cumpla un pedido confirmado que de otro modo no podría cubrir.'],
-    ['rip', 'p', 'Residential Investment Property Funding', 'Financing for rental and investment homes.', 'Financiamiento de propiedades de inversión', 'Financiamiento para viviendas de alquiler e inversión.'],
-    ['sba', 'p', 'SBA Loans', 'Government-backed loans with longer repayment terms. More paperwork, more time.', 'Préstamos SBA', 'Préstamos respaldados por el gobierno con plazos de pago más largos. Más papeleo y más tiempo.'],
-    ['small', 'p', 'Small Business Loans', 'Funding for new and established businesses, matched to what you need it for.', 'Préstamos para pequeñas empresas', 'Fondos para negocios nuevos y establecidos, según lo que necesite.'],
-    ['term', 'p', 'Term Loans', 'A lump sum repaid in fixed payments over a set period.', 'Préstamos a plazo', 'Una suma única que se paga con cuotas fijas durante un período determinado.'],
-    ['wc', 'p', 'Working Capital Loans', 'Short-term funding for payroll, rent, supplies and other everyday costs.', 'Préstamos de capital de trabajo', 'Fondos a corto plazo para nómina, alquiler, suministros y otros gastos diarios.'],
-    ['trucking', 'i', 'Funding for Trucking', 'Trucks, repairs, fuel and payroll while you wait on freight payments.', 'Fondos para transporte', 'Camiones, reparaciones, combustible y nómina mientras espera el pago de los fletes.'],
-    ['retail', 'i', 'Funding for Retail', 'Stock up for busy seasons, update your store or smooth out slow months.', 'Fondos para comercios', 'Abastézcase para las temporadas altas, renueve su tienda o equilibre los meses lentos.'],
-    ['restaurant', 'i', 'Funding for Restaurants', 'Kitchen equipment, renovations, staffing and day-to-day cash flow.', 'Fondos para restaurantes', 'Equipos de cocina, renovaciones, personal y flujo de efectivo diario.'],
-    ['health', 'i', 'Funding for Healthcare', 'Medical equipment, new locations and cash flow while claims get paid.', 'Fondos para el sector salud', 'Equipos médicos, nuevas sedes y flujo de efectivo mientras se pagan los reclamos.'],
-    ['contract', 'i', 'Funding for General Contractors', 'Materials, crews and equipment between project payments.', 'Fondos para contratistas', 'Materiales, personal y equipos entre los pagos de cada proyecto.'],
-    ['auto', 'i', 'Funding for Auto Repair', 'Lifts, tools, parts and shop upgrades.', 'Fondos para talleres mecánicos', 'Elevadores, herramientas, repuestos y mejoras para el taller.'],
-    ['brochure', 'g', 'Become a Referral Partner', 'Know business owners? Refer them to our team and earn a commission when they get funded.', 'Conviértase en socio', '¿Conoce dueños de negocios? Refiéralos a nuestro equipo y gane una comisión cuando reciban fondos.'],
-    ['matrix', 'g', 'Product Overview', '', 'Resumen de productos', '']
-  ];
+  var FLYERS = TBFFlyer.list.map(function (f) { return [f.id, f.cat, f.en.title, f.en.tag, f.es.title, f.es.tag]; });
   var LOGO_IMG = new Image(); LOGO_IMG.src = LOGO;
   var partnerImg = { src: '', img: null };
   function wrap(c, text, max) { var out = [], line = ''; String(text).split(' ').forEach(function (w) { var t = line ? line + ' ' + w : w; if (c.measureText(t).width > max && line) { out.push(line); line = w; } else line = t; }); if (line) out.push(line); return out; }
   function drawFlyer(f, brand, lang) {
-    var W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    var c = cv.getContext('2d'), es = lang === 'es', title = es ? f[4] : f[2], about = es ? f[5] : f[3], P = state.profile, S = state.site, font = 'Inter, Arial, sans-serif';
-    c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, W, H);
-    var g = c.createLinearGradient(0, 0, W, 560); g.addColorStop(0, '#0B1F52'); g.addColorStop(.65, '#1D4ED8'); g.addColorStop(1, '#2563EB'); c.fillStyle = g; c.fillRect(0, 0, W, 560);
-    c.fillStyle = '#C8D8FB'; c.font = '700 30px ' + font; c.fillText(f[1] === 'g' && f[0] === 'brochure' ? (es ? 'PROGRAMA DE SOCIOS' : 'PARTNER PROGRAM') : (es ? 'FINANCIAMIENTO EMPRESARIAL' : 'BUSINESS FUNDING'), 70, 110);
-    c.fillStyle = '#FFFFFF'; c.font = '800 84px ' + font;
-    var y = 215; wrap(c, title, W - 140).slice(0, 4).forEach(function (l) { c.fillText(l, 70, y); y += 96; });
-    y = 640; c.fillStyle = '#0B1220';
-    if (f[0] === 'matrix') {
-      var names = FLYERS.filter(function (x) { return x[1] === 'p'; }); c.font = '600 26px ' + font;
-      names.forEach(function (n, i) { var col = i % 2, rowY = 610 + Math.floor(i / 2) * 56; c.fillStyle = '#2563EB'; c.fillRect(70 + col * 480, rowY - 18, 14, 14); c.fillStyle = '#0B1220'; wrap(c, es ? n[4] : n[2], 430).slice(0, 2).forEach(function (l, k) { c.fillText(l, 96 + col * 480, rowY - 4 + k * 28); }); });
-    } else {
-      c.font = '500 42px ' + font; wrap(c, about, W - 140).forEach(function (l) { c.fillText(l, 70, y); y += 58; });
-      y += 30; var rq = REQS[{ wc: 'Working Capital', loc: 'Line of Credit', term: 'Term Loan', sba: 'SBA', equip: 'Equipment Financing', cre: 'Commercial Real Estate', ar: 'AR / Factoring', flip: 'Fix and Flip', franchise: 'Franchise Financing', rip: 'Residential Investment Property' }[f[0]]], pts = rq ? (es ? rq.reqsEs : rq.reqs) : f[0] === 'brochure' ? (es ? ['Sin costo para unirse', 'Siga cada caso en su portal', 'Nuestro equipo se encarga del resto'] : ['Free to join', 'Track every deal in your portal', 'Our team does the heavy lifting']) : (es ? ['Solicitud sencilla', 'Asesores reales', 'Varias opciones para comparar'] : ['Simple application', 'Real advisors', 'Options to compare']);
-      c.font = '600 38px ' + font; pts.forEach(function (t) { c.fillStyle = '#2563EB'; c.beginPath(); c.arc(86, y - 12, 16, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 5; c.beginPath(); c.moveTo(78, y - 12); c.lineTo(84, y - 5); c.lineTo(95, y - 19); c.stroke(); c.fillStyle = '#0B1220'; c.fillText(t, 120, y); y += 66; });
-    }
-    c.fillStyle = '#F5F7FA'; c.fillRect(0, 1070, W, 280);
-    function logoFit(img, x, yy, maxW, maxH) { if (!img || !img.width) return 0; var r = Math.min(maxW / img.width, maxH / img.height), w = img.width * r, h = img.height * r; c.drawImage(img, x, yy + (maxH - h) / 2, w, h); return w; }
-    var phone = S.customPhone || S.phone || P.phone || TBF_PHONE, mail = S.email || P.email || TBF_EMAIL, who = (P.first + ' ' + P.last).trim(), x = 70, url = new URL(siteUrl(f[0] === 'brochure' ? 'partner' : 'biz', lang, P.code), location.href).href.replace(/^https?:\/\//, '');
-    if (brand !== 'white') x += logoFit(LOGO_IMG, 70, 1100, 240, 130) + 30;
-    if (brand !== 'tbf' && partnerImg.img) x += logoFit(partnerImg.img, x, 1100, 200, 130) + 30;
-    c.fillStyle = '#0B1220'; var tx = Math.max(x, brand === 'white' && !partnerImg.img ? 70 : x);
-    if (brand === 'tbf') { c.font = '800 36px ' + font; c.fillText(TBF_PHONE, tx, 1150); c.font = '500 28px ' + font; c.fillText('thebusinessfunders.com', tx, 1195); c.fillStyle = '#5B6478'; c.font = '500 24px ' + font; c.fillText(TBF_HOURS, tx, 1235); }
-    else { c.font = '800 34px ' + font; c.fillText(brand === 'white' ? (P.company || who) : (who || P.company), tx, 1140); c.font = '600 30px ' + font; c.fillText(phone, tx, 1185); c.font = '500 25px ' + font; c.fillText(mail, tx, 1225); }
-    c.fillStyle = '#5B6478'; c.font = '500 22px ' + font; wrap(c, url, W - 140).slice(0, 2).forEach(function (l, i) { c.fillText(l, 70, 1285 + i * 28); });
-    return cv.toDataURL('image/png');
+    var P = state.profile, S = state.site, who = (P.first + ' ' + P.last).trim();
+    return TBFFlyer.draw(f[0], lang, { brand: brand, logo: LOGO_IMG, partnerLogo: partnerImg.img, name: who, company: P.company || '',
+      phone: S.customPhone || S.phone || P.phone || TBF_PHONE, email: S.email || P.email || TBF_EMAIL, tbfPhone: TBF_PHONE,
+      url: new URL(siteUrl(f[0] === 'brochure' ? 'partner' : 'biz', lang, P.code), location.href).href });
   }
   function loadPartnerLogo() {
     var src = state.site.logo;
@@ -912,7 +868,7 @@
     var imgs = document.querySelectorAll('img[data-flyer]'); if (!imgs.length) return;
     var fonts = document.fonts ? document.fonts.load('800 60px Inter').catch(function () {}) : Promise.resolve();
     var logo = LOGO_IMG.complete ? Promise.resolve() : new Promise(function (ok) { LOGO_IMG.onload = ok; LOGO_IMG.onerror = ok; });
-    Promise.all([fonts, logo, loadPartnerLogo()]).then(function () {
+    Promise.all([fonts, logo, loadPartnerLogo(), TBFFlyer.load()]).then(function () {
       document.querySelectorAll('img[data-flyer]').forEach(function (im) { var f = FLYERS.filter(function (x) { return x[0] === im.getAttribute('data-flyer'); })[0]; im.src = drawFlyer(f, ui.flyerBrand, ui.flyerLang); });
     });
   }
@@ -921,7 +877,7 @@
     var hint = { tbf: 'The Business Funders name, logo and phone number.', co: 'Our logo next to yours, with your name and phone number.', white: 'Your name and logo only. Our name does not appear.' }[ui.flyerBrand];
     return '<div class="head"><div>' + back() + '<h1 style="margin-top:6px">Marketing materials</h1><p>' + hint + ' Your details come from <a href="#website">My Website</a>.</p></div></div>'
       + '<div class="tools">' + seg('flyer-brand', ui.flyerBrand, [['tbf', 'The Business Funders'], ['co', 'Co-branded'], ['white', 'White-label']]) + seg('flyer-lang', ui.flyerLang, [['en', 'English'], ['es', 'Español']]) + '</div>'
-      + group('Partner program', 'g') + group('Products', 'p') + group('Industries', 'i');
+      + group('Featured', 'f') + group('Partner program', 'g') + group('Products', 'p') + group('Industries', 'i');
   }
   function openFlyer(id) {
     var f = FLYERS.filter(function (x) { return x[0] === id; })[0], url = drawFlyer(f, ui.flyerBrand, ui.flyerLang), name = (f[2] + ' ' + ui.flyerBrand + ' ' + ui.flyerLang).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.png';

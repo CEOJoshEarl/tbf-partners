@@ -35,7 +35,7 @@ var TBFFlyer = (function () {
     { id: 'cre', cat: 'p', photo: 'building',
       en: { title: 'Commercial Real Estate Financing', tag: 'Buy or refinance offices, retail space, warehouses and other business property.', pts: ['$50,000 to $10 million', 'Terms from 12 months to 30 years', 'Purchase or refinance'] },
       es: { title: 'Financiamiento de bienes raíces comerciales', tag: 'Compre o refinancie oficinas, locales, almacenes y otras propiedades comerciales.', pts: ['$50,000 a $10 millones', 'Plazos de 12 meses a 30 años', 'Compra o refinanciamiento'] } },
-    { id: 'stack', cat: 'p', photo: 'desk',
+    { id: 'stack', cat: 'p', photo: 'cards',
       en: { title: 'Credit Card Stacking', tag: 'Turn strong personal credit into $10,000 to $150,000 to use in your business.', pts: ['No bank statements or tax returns', 'Pre-approval is a soft credit pull', 'Works for brand-new businesses'] },
       es: { title: 'Combinación de tarjetas de crédito', tag: 'Convierta su buen crédito personal en $10,000 a $150,000 para su negocio.', pts: ['Sin estados de cuenta ni declaraciones', 'La preaprobación es una consulta suave', 'Funciona para negocios nuevos'] } },
     { id: 'equip', cat: 'p', photo: 'warehouse',
@@ -85,7 +85,7 @@ var TBFFlyer = (function () {
       en: { title: 'Funding for Auto Repair', tag: 'Lifts, tools, parts and shop upgrades.', pts: ['Lifts and diagnostic tools', 'Parts and inventory', 'Shop upgrades and expansion'] },
       es: { title: 'Fondos para talleres mecánicos', tag: 'Elevadores, herramientas, repuestos y mejoras para el taller.', pts: ['Elevadores y herramientas de diagnóstico', 'Repuestos e inventario', 'Mejoras y ampliación del taller'] } }
   ];
-  var PHOTO_FILES = { owner: 'img/flyer/owner.jpg', pair: 'img/flyer/pair.jpg', warehouse: 'img/flyer/warehouse.jpg', storefront: 'img/flyer/storefront.jpg', desk: 'img/flyer/desk.jpg', building: 'img/flyer/building.jpg', house: 'img/flyer/house.jpg', truck: 'img/flyer/truck.jpg', kitchen: 'img/flyer/kitchen.jpg', clinic: 'img/flyer/clinic.jpg', contractor: 'img/flyer/contractor.jpg', auto: 'img/flyer/auto.jpg', retail: 'img/flyer/retail.jpg', greenhouse: 'img/flyer/greenhouse.jpg', josh: 'img/deal.jpg', handshake: 'img/stock-meeting.jpg' };
+  var PHOTO_FILES = { owner: 'img/flyer/owner.jpg', pair: 'img/flyer/pair.jpg', warehouse: 'img/flyer/warehouse.jpg', storefront: 'img/flyer/storefront.jpg', desk: 'img/flyer/desk.jpg', building: 'img/flyer/building.jpg', house: 'img/flyer/house.jpg', truck: 'img/flyer/truck.jpg', kitchen: 'img/flyer/kitchen.jpg', clinic: 'img/flyer/clinic.jpg', contractor: 'img/flyer/contractor.jpg', auto: 'img/flyer/auto.jpg', retail: 'img/flyer/retail.jpg', greenhouse: 'img/flyer/greenhouse.jpg', cards: 'img/flyer/cards.jpg', josh: 'img/deal.jpg', handshake: 'img/stock-meeting.jpg' };
   var photos = {};
   function load() {
     return Promise.all(Object.keys(PHOTO_FILES).map(function (k) {
@@ -106,9 +106,13 @@ var TBFFlyer = (function () {
   function lines(c, text, max) { var out = [], line = ''; String(text).split(' ').forEach(function (w) { var t = line ? line + ' ' + w : w; if (c.measureText(t).width > max && line) { out.push(line); line = w; } else line = t; }); if (line) out.push(line); return out; }
   // The biggest size (down to min) at which the text fits in maxLines.
   function fit(c, text, weight, size, min, max, maxLines) { var s = size, l; do { c.font = weight + ' ' + s + 'px ' + FONT; l = lines(c, text, max); if (l.length <= maxLines) break; s -= 4; } while (s > min); return { size: s, lines: l.slice(0, maxLines) }; }
-  function cover(c, img, x, y, w, h, focusY) {
+  /* Where the face (or the subject) is in each photo, as a share of its height, so crops keep it in view. */
+  var FACE = { auto: .24, clinic: .22, contractor: .2, kitchen: .17, owner: .27, pair: .22, retail: .25, josh: .36, cards: .62 };
+  function cover(c, img, x, y, w, h, focusY, face) {
     if (!img || !img.naturalWidth) { c.fillStyle = '#C9D6F5'; c.fillRect(x, y, w, h); return; }
     var r = Math.max(w / img.naturalWidth, h / img.naturalHeight), sw = w / r, sh = h / r, sx = (img.naturalWidth - sw) / 2, sy = (img.naturalHeight - sh) * (focusY == null ? .5 : focusY);
+    // With a known face, put it a little below the middle of the window (the curve above covers the top edge).
+    if (face != null) sy = Math.max(0, Math.min(img.naturalHeight - sh, face * img.naturalHeight - .58 * sh));
     c.drawImage(img, sx, sy, sw, sh, x, y, w, h);
   }
   function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
@@ -175,7 +179,7 @@ var TBFFlyer = (function () {
     }
     var bottom = Math.max(540, text(false) + 44);
     var pk = o.brand === 'white' && f.photoWhite ? f.photoWhite : f.photo;
-    cover(c, photos[pk] && photos[pk].img, 0, bottom - 40, W, 1000 - (bottom - 40), pk === 'josh' ? .3 : .5);
+    cover(c, photos[pk] && photos[pk].img, 0, bottom - 40, W, 1000 - (bottom - 40), .5, FACE[pk]);
     c.fillStyle = BRIGHT; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, bottom + 14); c.quadraticCurveTo(W * .5, bottom + 150, 0, bottom + 34); c.closePath(); c.fill();
     c.fillStyle = NAVY; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, bottom - 12); c.quadraticCurveTo(W * .5, bottom + 118, 0, bottom); c.closePath(); c.fill();
     c.fillStyle = 'rgba(47,107,255,.22)'; c.beginPath(); c.moveTo(W * .62, 0); c.lineTo(W, 0); c.lineTo(W, 300); c.closePath(); c.fill();

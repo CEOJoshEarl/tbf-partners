@@ -398,8 +398,26 @@
     try { var s = localStorage.getItem('tbf-news-from'); if (s) return s; } catch (e) {}
     var n = S.me ? (S.me.first + ' ' + S.me.last).trim() : ''; return n === 'Team TBF' ? '' : n;
   }
+  var NEWS_KINDS = [['update', 'Update'], ['client-win', 'Client win'], ['partner-win', 'Partner win'], ['tool', 'New tool'], ['training', 'Training']];
+  function newsKind(k) { var m = NEWS_KINDS.filter(function (x) { return x[0] === k; })[0]; return m ? m[1] : 'Update'; }
+  /* Posts show on every partner's home page. Ticking "email" also sends it to every partner over the next day (the marketing run, one message per partner per day). */
   function newsPage() {
-    return '<div class="head"><div><h1>Partner news</h1><p class="sub">Shows on every partner\'s home page.</p></div></div><section class="card"><form class="inline news-form" id="f-news"><div class="field"><label for="nw">New update</label><input id="nw" name="text" required></div><div class="field news-from"><label for="nf">From (your name)</label><input id="nf" name="author" required maxlength="80" value="' + esc(newsFrom()) + '"></div><button class="btn primary">Post</button></form>' + (S.news.map(function (n) { return '<div class="note">' + esc(n.text) + '<small>' + (n.author ? 'From ' + esc(n.author) + ' · ' : '') + date(n.created_at) + (n.author_email ? ' · ' + esc(n.author_email) : '') + '</small></div>'; }).join('') || '<p class="empty">Nothing posted yet.</p>') + '</section>';
+    var form = '<form class="fields" id="f-news">'
+      + '<div class="field"><label for="nk">Type</label><select id="nk" name="kind">' + NEWS_KINDS.map(function (k) { return '<option value="' + k[0] + '">' + k[1] + '</option>'; }).join('') + '</select></div>'
+      + '<div class="field"><label for="nf">From (your name)</label><input id="nf" name="author" required maxlength="80" value="' + esc(newsFrom()) + '"></div>'
+      + '<div class="field full"><label for="ns">Headline (the email subject)</label><input id="ns" name="subject" maxlength="120" placeholder="Example: Client win: $85,000 for a trucking company in Texas"></div>'
+      + '<div class="field full"><label for="nw">Message</label><textarea id="nw" name="text" rows="5" required maxlength="3000" placeholder="For a win: what kind of business, the state, the amount and how long it took. Use a client\'s name only if they said yes."></textarea></div>'
+      + '<div class="field full"><label for="nl">Link (optional: a video, training or tool)</label><input id="nl" name="link" type="url" maxlength="500" placeholder="https://"></div>'
+      + '<label class="tick full"><input type="checkbox" name="email_out"><span>Also email this to every partner (from partnership@thebusinessfunders.com, over the next day)</span></label>'
+      + '<div class="field full"><button class="btn primary">Post</button></div></form>';
+    var list = S.news.map(function (n) {
+      return '<div class="note"><b>' + esc(newsKind(n.kind)) + (n.subject ? ': ' + esc(n.subject) : '') + '</b><br>' + esc(n.text).replace(/\n/g, '<br>')
+        + (n.link && /^https?:/i.test(n.link) ? '<br><a href="' + esc(n.link) + '" target="_blank" rel="noopener">' + esc(n.link) + '</a>' : '')
+        + '<small>' + (n.author ? 'From ' + esc(n.author) + ' · ' : '') + date(n.created_at) + (n.email_out ? ' · Emailed to partners' : ' · Portal only')
+        + ' · <button type="button" class="btn sm" data-a="del-news" data-id="' + n.id + '">Remove</button></small></div>';
+    }).join('');
+    return '<div class="head"><div><h1>Partner news</h1><p class="sub">Shows on every partner\'s home page. Tick the box to also email it: wins, new tools, trainings and updates.</p></div></div>'
+      + '<section class="card">' + form + '</section><section class="card">' + (list || '<p class="empty">Nothing posted yet.</p>') + '</section>';
   }
 
   /* ---------- Admin: the affiliate program's numbers, income, products and leaderboard ---------- */
@@ -767,7 +785,10 @@
     else if (f.id === 'f-reply') sb.rpc('team_send_message', { p_deal: d.id, p_text: f.text.value.trim() }).then(function (r) { back(); if (r.error) toast('That did not send.'); else { toast('Reply sent. The client was emailed.'); refresh(); } });
     else if (f.id === 'f-note') sb.rpc('add_deal_note', { p_deal: d.id, p_text: f.text.value.trim() }).then(function (r) { back(); if (r.error) toast('That did not save.'); else refresh(); });
     else if (f.id === 'f-item') saveDeal(d, { items: (d.items || []).concat([{ text: f.text.value.trim(), done: false }]) }, 'Sent to the partner');
-    else if (f.id === 'f-news') { var from = f.author.value.trim(); try { localStorage.setItem('tbf-news-from', from); } catch (x) {} sb.from('news').insert({ text: f.text.value.trim(), author: from }).then(function (r) { back(); if (r.error) toast('That did not post.'); else { toast('Posted'); refresh(); } }); }
+    else if (f.id === 'f-news') { var from = f.author.value.trim(); try { localStorage.setItem('tbf-news-from', from); } catch (x) {} var mail = f.email_out.checked, subj = f.subject.value.trim();
+      if (mail && !subj) { back(); toast('Add a headline: it becomes the email subject.'); f.subject.focus(); return; }
+      if (mail && !confirm('Email this to every partner? It goes out over the next day.')) { back(); return; }
+      sb.from('news').insert({ kind: f.kind.value, subject: subj || null, text: f.text.value.trim(), link: f.link.value.trim() || null, email_out: mail, author: from }).then(function (r) { back(); if (r.error) toast('That did not post.'); else { toast(mail ? 'Posted, and emailing partners over the next day' : 'Posted'); refresh(); } }); }
   });
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-a],[id],[data-open]'); if (!t) return;
@@ -777,6 +798,7 @@
     else if (t.id === 'logout') sb.auth.signOut().then(function () { showLogin(); });
     else if (t.getAttribute('data-open')) location.hash = '#deal/' + t.getAttribute('data-open');
     else if (a === 'close') modal.close();
+    else if (a === 'del-news') { if (confirm('Remove this post from the partner portal? Emails already sent stay sent.')) sb.from('news').delete().eq('id', +t.getAttribute('data-id')).then(function (r) { if (r.error) toast('That did not remove.'); else { toast('Removed'); refresh(); } }); }
     else if (a === 'add-client') openClient();
     else if (a === 'add-product') openProduct();
     else if (a === 'edit-product') openProduct(S.products.filter(function (x) { return String(x.id) === t.getAttribute('data-id'); })[0]);

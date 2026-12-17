@@ -466,7 +466,7 @@
         sample: false, funding: x[6].data || [], products: x[7].data || [], board: { cur: x[8].data || [] }, settings: (x[9].data || []).reduce(function (o, r) { o[r.key] = r.value; return o; }, {}),
         profile: { first: me.first || '', last: me.last || '', email: me.email || '', phone: me.phone || '', company: me.company || '', code: me.code, high: !!me.high_volume, fulfillment: !!me.fulfillment, profession: me.profession || '', profession_other: me.profession_other || '', client_volume: me.client_volume || '', client_needs: me.client_needs || '' },
         site: Object.assign(defaultSite(), me.site || {}), done: me.done || [],
-        news: (x[5].data || []).map(function (n) { return { at: n.created_at, text: n.text, author: n.author || '' }; }),
+        news: (x[5].data || []).map(function (n) { return { at: n.created_at, text: n.text, author: n.author || '', kind: n.kind || 'update', subject: n.subject || '', link: n.link || '' }; }),
         deals: (x[1].data || []).map(mapDeal).concat(net),
         partners: (x[2].data || []).map(function (r) { return { id: ++i, created: r.created_at, first: r.first || '', last: r.last || '', email: '', company: r.company || '', phone: '', status: 'Signed', notes: '' }; })
           .concat((x[4].data || []).map(function (r) { return { id: ++i, created: r.created_at, first: r.first || '', last: r.last || '', email: r.email || '', company: r.company || '', phone: r.phone || '', status: 'Invited', notes: r.notes || '' }; }))
@@ -607,7 +607,9 @@
       + '<p>You earn ' + r + '% of the fee we collect on each client you refer' + (ratesVary() ? ' on most products. <a href="#account">See your rate on each product</a>.' : '.') + '</p>'
       + (state.profile.fulfillment ? '<p style="color:var(--muted);font-size:15px">As a fulfillment partner you earn a flat 50% on every funded client.</p>' : state.profile.high ? '<p style="color:var(--muted);font-size:15px">You are approved as a high volume partner.</p>' : '<p style="color:var(--muted);font-size:15px">Fund 10 or more clients in a month and our team moves you to the high volume rate: ' + rateFor('hv_payout_pct', 50) + '%.</p>') + '</section>';
   }
-  function newsCard() { if (!state.news.length) return ''; return '<section class="card form-sec"><h2>News</h2>' + state.news.slice().reverse().map(function (n) { return '<div class="note" style="border-top:0;padding-top:0">' + esc(n.text) + '<small>' + (n.author ? 'From ' + esc(n.author) + ' · ' : '') + date(n.at) + '</small></div>'; }).join('') + '</section>'; }
+  var NEWS_LABEL = { update: 'Update', 'client-win': 'Client win', 'partner-win': 'Partner win', tool: 'New tool', training: 'Training' };
+  /* Newest first, the latest five. Wins, tools and trainings get a label so partners can scan them. */
+  function newsCard() { if (!state.news.length) return ''; return '<section class="card form-sec"><h2>News</h2>' + state.news.slice().reverse().slice(0, 5).map(function (n) { var win = n.kind === 'client-win' || n.kind === 'partner-win'; return '<div class="note" style="border-top:0;padding-top:0">' + (n.kind || n.subject ? '<b>' + (n.kind ? '<span class="pill' + (win ? ' good' : '') + '" style="margin-right:6px">' + esc(NEWS_LABEL[n.kind] || 'Update') + '</span>' : '') + esc(n.subject || '') + '</b><br>' : '') + esc(n.text).replace(/\n/g, '<br>') + (n.link && /^https?:/i.test(n.link) ? '<br><a href="' + esc(n.link) + '" target="_blank" rel="noopener">Open</a>' : '') + '<small>' + (n.author ? 'From ' + esc(n.author) + ' · ' : '') + date(n.at) + '</small></div>'; }).join('') + '</section>'; }
   function linkRow(label, url, id) {
     return '<div class="link-row"><label for="' + id + '">' + esc(label) + '</label><div><input id="' + id + '" readonly value="' + esc(url) + '"><button class="btn small" data-act="copy" data-v="' + esc(url) + '">' + icon('copy') + 'Copy</button></div></div>';
   }

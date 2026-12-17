@@ -61,7 +61,8 @@ async function context() {
   const daysInMonth = new Date(Date.UTC(E.y, E.m, 0)).getUTCDate();
   const win = (winners ?? [])[0], winRow = win ? (prev ?? []).find((r: any) => r.code === win.partner_code) : null;
   const libraryOn = (await setting("mkt_library")) === "on";
-  return { E, news: (news ?? []) as (News & { created_at: string })[], libraryOn, affs: (affs ?? []) as any[], cur: (cur ?? []) as any[], prev: (prev ?? []) as any[], rates, prizeText, prizeMin, daysLeft: daysInMonth - E.d,
+  const videosOn = (await setting("mkt_videos")) === "on";
+  return { E, news: (news ?? []) as (News & { created_at: string })[], libraryOn, videosOn, affs: (affs ?? []) as any[], cur: (cur ?? []) as any[], prev: (prev ?? []) as any[], rates, prizeText, prizeMin, daysLeft: daysInMonth - E.d,
     month: monthName(E.y, E.m), lastMonth: monthName(lastM.y, lastM.m), monthKey: `${E.y}-${String(E.m).padStart(2, "0")}`, lastKey: lastKey.slice(0, 7), winner: winRow?.name ?? "" };
 }
 
@@ -94,6 +95,8 @@ function affiliateCandidates(a: any, c: Ctx, X: Awaited<ReturnType<typeof contex
   const monthStart = Date.UTC(X.E.y, X.E.m - 1, 1);
   if (new Date(a.created_at).getTime() < monthStart - 7 * DAY && X.E.d <= 4) add("monthly", "month-" + X.lastKey, "month");
   if (X.E.d >= 15 && X.E.d <= 18 && age >= 7) add("monthly", "mid-" + X.monthKey, "mid");
+  // The two partner videos (portal walkthrough, how to win), once the team turns them on: day 2, then 3+ days later.
+  if (X.videosOn && age >= 2) { add("video", "vid-1", "vid-1"); const v = sent.get("vid-1"); if (v && age >= 6 && Date.now() - v >= 3 * DAY) add("video", "vid-2", "vid-2"); }
   if (a.referrals === 0) for (const [step, day] of [["onb-1", 1], ["onb-2", 2], ["onb-3", 3], ["onb-4", 5], ["onb-5", 7], ["onb-6", 8], ["onb-7", 11], ["onb-8", 14], ["onb-9", 15]] as [string, number][]) if (age >= day && age < day + 3) add("onboard", step, step);
   // Wins, tools, trainings and updates the team chose to email, from the day after sign-up.
   if (age >= 1) for (const n of X.news) if (!has("news-" + n.id)) out.push({ seq: "news", step: "news-" + n.id, key: "news", msg: newsMsg(c, n) });

@@ -583,7 +583,7 @@
       + (recent.length ? '<div class="lead-list">' + recent.map(function (d) { var t = dealTotal(d); return '<button class="lead-row" data-act="open-deal" data-id="' + d.id + '"><span><b>' + esc(d.company) + '</b><small>' + esc(d.product || '') + '</small></span><span class="lead-r">' + (t ? '<b>' + money(t) + '</b>' : '') + stagePill(d) + '</span></button>'; }).join('') + '</div>' : '<p style="color:var(--muted)">No leads yet. Add your first one, or share your link.</p><button class="btn primary" style="align-self:flex-start;margin-top:12px" data-act="add-lead">' + icon('plus') + 'Add a lead</button>')
       + '</section></div><div class="stack">'
       + '<section class="card"><div class="card-head"><h2>Your link</h2></div>' + linkRow('Send business owners here', L.biz, 'l-biz') + '</section>'
-      + packageCard() + boardCard() + levelCard() + newsCard()
+      + packageCard() + (mine.length < 3 || state.sample ? videoCard() : '') + boardCard() + levelCard() + newsCard()
       + '<section class="card"><h2>Your network</h2><p style="margin-top:6px"><b style="color:var(--ink)">' + signed + '</b> signed partner' + (signed === 1 ? '' : 's') + '. You earn an override when they get a client funded.</p>' + linkRow('Invite other partners here', L.partner, 'l-partner') + '</section>'
       + '</div></div>';
   }
@@ -821,10 +821,26 @@
     ] }
   ];
   function allLessons() { return COURSE.reduce(function (a, m) { return a.concat(m.lessons); }, []); }
+  var VIDEOS = [
+    { id: 'tour', title: 'Portal walkthrough', len: '2:26', file: 'video/portal-tour.mp4', poster: 'video/portal-tour.jpg', blurb: 'Where everything is in your portal, and how you get paid.' },
+    { id: 'win', title: 'How to win as a partner', len: '1:39', file: 'video/how-to-win.mp4', poster: 'video/how-to-win.jpg', blurb: 'The 20-second ask, and a 15-minute weekly rhythm that brings in referrals.' }
+  ];
+  function videoSection() {
+    return '<section class="form-sec"><h2>Watch first</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">' + VIDEOS.map(function (v) {
+      return '<div class="card" style="padding:0;overflow:hidden" id="video-' + v.id + '"><video controls playsinline preload="none" poster="' + v.poster + '" src="' + v.file + '" style="display:block;width:100%;aspect-ratio:16/9;background:#0B1220"></video>'
+        + '<div style="padding:16px 18px"><h3>' + esc(v.title) + ' <span class="pill plain" style="margin-left:6px">' + v.len + '</span></h3><p style="margin-top:4px;color:var(--muted);font-size:15px">' + esc(v.blurb) + '</p></div></div>';
+    }).join('') + '</div></section>';
+  }
+  function videoCard() {
+    return '<section class="card"><div class="card-head"><h2>New here? Watch these</h2></div>' + VIDEOS.map(function (v) {
+      return '<a href="#training" style="display:flex;gap:12px;align-items:center;padding:8px 0;text-decoration:none"><span style="flex:none;width:38px;height:38px;border-radius:50%;background:var(--brand);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="16" height="16" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span><span><b style="color:var(--ink);display:block">' + esc(v.title) + '</b><small style="color:var(--muted)">' + v.len + ' · ' + esc(v.blurb) + '</small></span></a>';
+    }).join('') + '</section>';
+  }
   function trainingPage() {
     var all = allLessons(), done = state.done || [], n = all.filter(function (l) { return done.indexOf(l.id) > -1; }).length;
     return '<div class="head"><div><h1>Training</h1><p>Short lessons on funding and on referring clients. Work through them in any order.</p></div></div>'
       + '<section class="card"><div class="card-head" style="margin-bottom:10px"><h2>Your progress</h2><b style="color:var(--ink)">' + n + ' of ' + all.length + ' lessons</b></div><span class="bar"><i style="width:' + (n / all.length * 100) + '%"></i></span></section>'
+      + videoSection()
       + COURSE.map(function (m) {
         return '<section class="form-sec"><h2>' + esc(m.title) + '</h2>' + m.lessons.map(function (l) {
           var on = done.indexOf(l.id) > -1;

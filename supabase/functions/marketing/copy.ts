@@ -32,6 +32,7 @@ export const LINKS = {
   training: PORTAL + "#training",
   deals: PORTAL + "#deals",
   credit: PORTAL + "#credit",
+  watch: PORTAL + "watch.html",
 };
 // Every partner email comes from this address (the code email, the welcome package and all marketing).
 export const PARTNER_EMAIL = "partnership@thebusinessfunders.com";
@@ -50,6 +51,7 @@ const BTN = (label: string, url: string) => `<p style="margin:8px 0 22px"><a hre
 const A = (label: string, url: string) => `<a href="${esc(url)}" style="color:#2563EB">${esc(label)}</a>`;
 // Signed by Josh, with his photo, so people who know "CEO Josh Earl" recognise who it's from.
 const IMG = "https://portal.thebusinessfunders.com/img/";
+const VID = (url: string, img: string, alt: string) => `<p style="margin:0 0 18px"><a href="${esc(url)}"><img src="https://portal.thebusinessfunders.com/video/${img}" width="560" alt="${esc(alt)}" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:10px"></a></p>`;
 const SOCIAL: [string, string][] = [["Instagram", "https://www.instagram.com/ceojoshearl/"], ["Facebook", "https://www.facebook.com/CEOJoshEarl/"], ["YouTube", "https://www.youtube.com/@ceojoshearl?sub_confirmation=1"]];
 const SIGN = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0;border-collapse:collapse"><tr>`
   + `<td style="padding:0 14px 0 0;vertical-align:top"><img src="${IMG}josh-headshot-2.png" width="72" height="72" alt="Josh Earl" style="display:block;width:72px;height:72px;border-radius:50%;border:0"></td>`
@@ -235,6 +237,16 @@ export const AFF: Record<string, { label: string; when: string; make: (c: Ctx) =
       + P("We help them fix and build their credit first, then come back for funding when they're ready. They stay your client the whole way, so you're credited when they fund.")
       + (c.fulfillment ? P(`As a fulfillment partner, you can add and track credit repair clients right in your portal. ${A("Open Credit Clients", LINKS.credit)}`) : "")
       + P("So send us everyone who needs money, even if you think their credit will get in the way.") + BTN("Send a client", LINKS.lead), AFF_REASON) }) },
+  "vid-1": { label: "Video: portal walkthrough (2.5 minutes)", when: "Day 2 (after the team turns on video emails)", make: (c) => ({ channel: "email", subject: "A quick video tour of your partner portal",
+    body: wrap(P(hi(c)) + P("I recorded a short walkthrough of your partner portal, so you know exactly where everything is and how you get paid. It takes about two and a half minutes.")
+      + VID(LINKS.watch + "#tour", "portal-tour-email.jpg", "Watch the portal walkthrough")
+      + P("You'll see how to:") + UL(["Add a lead in about a minute", "Follow every client from new lead to funded in My Deals", "Share your own website link, so every client is credited to you", "Download flyers with your name and QR code already on them"])
+      + BTN("Watch the walkthrough", LINKS.watch + "#tour") + P("After you watch, try one thing: add your first lead, or copy your link and send it to one business owner."), AFF_REASON) }) },
+  "vid-2": { label: "Video: how to win as a partner (1.5 minutes)", when: "Day 6, at least 3 days after the walkthrough", make: (c) => ({ channel: "email", subject: "How our best partners get referrals (short video)",
+    body: wrap(P(hi(c)) + P("Most partners who get paid aren't salespeople. They're people who already talk to business owners, and they ask one simple question. This short video shows you how they do it.")
+      + VID(LINKS.watch + "#win", "how-to-win-email.jpg", "Watch: how to win as a partner")
+      + P("The short version:") + UL(["<b>Ask one person</b> a week the 20-second question.", "<b>Post one thing</b> a week, a flyer or a social post from your portal.", "<b>Follow up with one maybe.</b> Friendly, short and never pushy."])
+      + P("That's about 15 minutes a week.") + BTN("Watch the video", LINKS.watch + "#win"), AFF_REASON) }) },
 };
 
 /* ---------------- Recruits: 5 emails and 2 texts over 14 days, per segment ---------------- */

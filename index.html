@@ -962,7 +962,8 @@
     var who = ((state.profile.first + ' ' + state.profile.last).trim()) || '[Your name]', text = 'Subject: ' + t[1] + '\n\n' + t[2].replace(/BRAND/g, brandName).replace(/LINK/g, link).replace(/SIGN/g, who);
     return '<section class="card form-sec"><div class="card-head" style="margin:0"><h3>' + esc(t[0]) + '</h3><button class="btn small" data-act="copy" data-v="' + esc(text) + '">' + icon('copy') + 'Copy</button></div><div class="tpl">' + esc(text) + '</div></section>';
   }
-  function absUrl(page, lang) { return new URL(siteUrl(page, lang || 'en', state.profile.code), location.href).href; }
+  /* English partner invites open the public partner program page; it reads ?ref= and credits the partner. Spanish stays on the portal page. */
+  function absUrl(page, lang) { if (page === 'partner' && (lang || 'en') === 'en') return 'https://thebusinessfunders.com/partnerships?ref=' + encodeURIComponent(state.profile.code); return new URL(siteUrl(page, lang || 'en', state.profile.code), location.href).href; }
   function emailsPage() {
     var white = ui.emailBrand === 'white', brandName = white ? (state.profile.company || '[Your company]') : 'The Business Funders';
     return '<div class="head"><div>' + back() + '<h1 style="margin-top:6px">Email templates</h1><p>Copy, fill in the name and send. Your link is already in each one.</p></div></div>'

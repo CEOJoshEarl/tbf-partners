@@ -251,6 +251,8 @@
   .field .err { display: none; font-size: 13.5px; color: var(--bad); font-weight: 600; }
   .field.bad input, .field.bad select { border-color: var(--bad); }
   .field.bad .err { display: block; }
+  .acc-edit summary { cursor: pointer; font-weight: 600; color: var(--brand-dark); padding: 6px 0; }
+  .acc-msg { margin: 0; font-size: 14px; font-weight: 600; color: var(--bad); } .acc-msg.ok { color: var(--good); }
   .field .hint { font-size: 13.5px; color: var(--muted); }
   .note-warn { font-size: 14px; font-weight: 600; color: var(--warn); background: var(--warn-soft); border-radius: 10px; padding: 10px 12px; }
   .tick { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; cursor: pointer; }
@@ -1104,16 +1106,19 @@
   function accountPage() {
     var p = state.profile, L = links();
     return '<div class="head"><div><h1>Account</h1><p>Your details, your links and how the program pays.</p></div></div>'
-      + '<div class="grid home-cols"><form class="card form-sec" data-form="profile"><h2>Your details</h2><div class="fields">'
+      + '<div class="grid home-cols"><form class="card form-sec" data-form="profile"><h2>Your details</h2><p style="margin:0;color:var(--muted)">Keep these current. We use them to reach you and pay you.</p><div class="fields">'
       + '<div class="field"><label for="a-first">First name</label><input id="a-first" name="first" value="' + esc(p.first) + '"></div><div class="field"><label for="a-last">Last name</label><input id="a-last" name="last" value="' + esc(p.last) + '"></div>'
-      + '<div class="field"><label for="a-email">Email</label><input id="a-email" type="email" name="email" value="' + esc(p.email) + '"></div><div class="field"><label for="a-phone">Phone</label><input id="a-phone" type="tel" name="phone" value="' + esc(p.phone) + '"></div>'
+      + '<div class="field" data-f="a-phone"><label for="a-phone">Mobile phone</label><input id="a-phone" type="tel" name="phone" autocomplete="tel" value="' + esc(p.phone) + '"><span class="err">Enter a 10-digit phone number.</span></div><div class="field"><label for="a-email-ro">Email</label><input id="a-email-ro" type="email" value="' + esc(p.email) + '" disabled><span style="font-size:13.5px;color:var(--muted)">' + (LIVE ? 'Change it under Your login' : 'Used to log in') + '</span></div>'
       + '<div class="field full"><label for="a-company">Company</label><input id="a-company" name="company" value="' + esc(p.company) + '"></div>'
       + pairSel('profession', 'What do you do?', PROFESSIONS, p.profession) + '<div class="field full" data-f="profession_other"' + (p.profession === 'other' ? '' : ' hidden') + '><label for="a-profession_other">Tell us what you do</label><input id="a-profession_other" name="profession_other" maxlength="100" value="' + esc(p.profession_other) + '"></div>'
       + pairSel('client_volume', 'How many business owners do you work with in a month?', CLIENT_VOLUME, p.client_volume) + pairSel('client_needs', 'What do your clients need most?', CLIENT_NEEDS, p.client_needs)
       + '</div><p style="color:var(--muted);font-size:14px;margin:0">We use this to send you tips and tools made for your line of work.</p><button class="btn primary" style="align-self:flex-start">Save changes</button></form>'
       + '<div class="stack"><section class="card"><div class="card-head"><h2>Your links</h2><span class="pill plain">Code ' + esc(p.code) + '</span></div>' + linkRow('Send business owners here', L.biz, 'al-biz') + linkRow('Invite other partners here', L.partner, 'al-partner') + '</section>'
       + '<section class="card form-sec"><h2>How you get paid</h2><p>You earn a share of the fee we collect on each client you refer who gets funded. Your rate locks on each client when you send them in.</p>' + rateTable() + '<p>Partners who fund 10 or more clients in a month move to the high volume rate. You also earn an override on funded deals from partners you bring in.</p><p>We usually collect a success fee from the client after funding. Sometimes a lender partner pays us instead, and we will tell you when that happens.</p><p><a href="' + SITE + '/terms-of-use" target="_blank" rel="noopener">Terms of use</a> · <a href="' + SITE + '/privacy-policy" target="_blank" rel="noopener">Privacy policy</a></p></section>'
-      + (LIVE ? '<section class="card form-sec"><h2>Your login</h2><p>' + esc(p.email) + '</p><button class="btn small" style="align-self:flex-start" data-act="logout">Log out</button>' + (isTeamUser ? '<label class="switch" style="padding:0"><span>Team view</span><input type="checkbox" data-act="team"' + (state.team ? ' checked' : '') + '></label>' : '') + '</section></div></div>' : '<section class="card form-sec"><h2>Preview tools</h2><label class="switch" style="padding:0"><span>Team view</span><input type="checkbox" data-act="team"' + (state.team ? ' checked' : '') + '></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-act="restore-sample">Load sample data</button><button class="btn small" data-act="clear-sample">Start empty</button></div></section></div></div>');
+      + (LIVE ? '<section class="card form-sec"><h2>Your login</h2><p style="margin:0">You log in with <b>' + esc(p.email) + '</b></p>'
+      + '<details class="acc-edit"><summary>Change email</summary><form data-form="chg-email" class="form-sec" style="margin-top:12px"><div class="field"><label for="ce-new">New email</label><input id="ce-new" name="email" type="email" autocomplete="email" required></div><div class="field"><label for="ce-new2">Type the new email again</label><input id="ce-new2" name="email2" type="email" autocomplete="off" required></div><div class="field"><label for="ce-pw">Your current password</label><input id="ce-pw" name="password" type="password" autocomplete="current-password" required></div><p class="acc-msg" hidden></p><button class="btn primary small" style="align-self:flex-start">Change email</button></form></details>'
+      + '<details class="acc-edit"><summary>Change password</summary><form data-form="chg-pass" class="form-sec" style="margin-top:12px"><div class="field"><label for="cp-new">New password</label><input id="cp-new" name="password" type="password" autocomplete="new-password" minlength="10" required><span style="font-size:13.5px;color:var(--muted)">At least 10 characters</span></div><div class="field"><label for="cp-new2">Type it again</label><input id="cp-new2" name="password2" type="password" autocomplete="new-password" required></div><p class="acc-msg" hidden></p><button class="btn primary small" style="align-self:flex-start">Change password</button></form></details>'
+      + '<button class="btn small" style="align-self:flex-start" data-act="logout">Log out</button>' + (isTeamUser ? '<label class="switch" style="padding:0"><span>Team view</span><input type="checkbox" data-act="team"' + (state.team ? ' checked' : '') + '></label>' : '') + '</section></div></div>' : '<section class="card form-sec"><h2>Preview tools</h2><label class="switch" style="padding:0"><span>Team view</span><input type="checkbox" data-act="team"' + (state.team ? ' checked' : '') + '></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-act="restore-sample">Load sample data</button><button class="btn small" data-act="clear-sample">Start empty</button></div></section></div></div>');
   }
   /* ---------- Credit repair (fulfillment partners) ---------- */
   var CR_STAGES = ['Onboarding', 'Reports pulled', 'Audit & strategy', 'Round 1 sent', 'Waiting on bureaus', 'Round 2+', 'Results review', 'Graduated'];
@@ -1401,8 +1406,30 @@
       ['phone', 'customPhone', 'email'].forEach(function (n) { state.site[n] = f['s-' + n].value.trim(); });
       ['biz', 'partner'].forEach(function (k) { ['pixel', 'ga', 'uet', 'fb'].forEach(function (n) { state.site.tracking[k][n] = f['t-' + k + '-' + n].value.trim(); }); });
       save(); push(function () { return sb.from('partners').update({ site: state.site }).eq('id', userId); }); toast('Saved');
+    } else if (kind === 'chg-email' || kind === 'chg-pass') {
+      var msg = f.querySelector('.acc-msg'), btn = f.querySelector('button'), say = function (t, ok) { msg.textContent = t; msg.hidden = false; msg.className = 'acc-msg' + (ok ? ' ok' : ''); btn.disabled = false; };
+      msg.hidden = true;
+      if (kind === 'chg-email') {
+        var ne = f.email.value.trim().toLowerCase();
+        if (ne !== f.email2.value.trim().toLowerCase()) return say('The two emails do not match.');
+        btn.disabled = true;
+        sb.rpc('partner_change_email', { new_email: ne, current_password: f.password.value }).then(function (r) {
+          if (r.error) { var m = r.error.message || ''; return say(/wrong_password/.test(m) ? 'That password is not right.' : /email_taken/.test(m) ? 'Another account already uses that email.' : /same_email/.test(m) ? 'That is already your email.' : /bad_email/.test(m) ? 'That email does not look right.' : 'That did not save. Please try again.'); }
+          state.profile.email = r.data || ne; save();
+          return sb.auth.refreshSession().then(function () { render(); toast('Email changed. Log in with ' + state.profile.email + ' from now on.'); });
+        }).catch(function () { say('That did not save. Please try again.'); });
+      } else {
+        if (f.password.value.length < 10) return say('Please use at least 10 characters.');
+        if (f.password.value !== f.password2.value) return say('The two passwords do not match.');
+        btn.disabled = true;
+        sb.auth.updateUser({ password: f.password.value }).then(function (r) { if (r.error) return say(/different|same/i.test(r.error.message || '') ? 'Pick a password you have not used here before.' : 'That did not save. Please try again.'); f.reset(); say('Password changed.', true); }).catch(function () { say('That did not save. Please try again.'); });
+      }
     } else if (kind === 'profile') {
-      ['first', 'last', 'email', 'phone', 'company', 'profession', 'profession_other', 'client_volume', 'client_needs'].forEach(function (n) { state.profile[n] = f[n].value.trim(); });
+      var pd = f.phone.value.replace(/\D/g, ''), pf = f.querySelector('[data-f="a-phone"]'), pok = pd.length === 10 || (pd.length === 11 && pd[0] === '1');
+      if (pf) pf.classList.toggle('bad', !pok);
+      if (!pok) { f.phone.focus(); return; }
+      if (!f.first.value.trim()) { f.first.focus(); toast('Enter your first name.'); return; }
+      ['first', 'last', 'phone', 'company', 'profession', 'profession_other', 'client_volume', 'client_needs'].forEach(function (n) { state.profile[n] = f[n].value.trim(); });
       if (state.profile.profession !== 'other') state.profile.profession_other = '';
       save(); push(function () { var q = state.profile; return sb.from('partners').update({ first: q.first, last: q.last, phone: q.phone, company: q.company, profession: q.profession || null, profession_other: q.profession_other || null, client_volume: q.client_volume || null, client_needs: q.client_needs || null }).eq('id', userId); }); toast('Saved');
     }

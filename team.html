@@ -378,7 +378,7 @@
         + '<td>' + (off ? esc(professionLabel(p.profession, p.profession_other) || '–') : '<select data-a="prof" data-id="' + esc(p.id) + '" aria-label="What they do" style="max-width:190px"><option value="">Not set</option>' + PROFESSIONS.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === p.profession ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>') + '<small>' + esc([p.profession === 'other' && p.profession_other ? p.profession_other : '', p.client_volume ? p.client_volume + ' clients/mo' : '', p.client_needs ? (CLIENT_NEEDS.filter(function (x) { return x[0] === p.client_needs; })[0] || [0, ''])[1] : ''].filter(Boolean).join(' · ')) + '</small></td>'
         + '<td>' + (off ? '–' : '<label class="tick"><input type="checkbox" data-a="hv" data-id="' + esc(p.id) + '"' + (p.high_volume ? ' checked' : '') + '><span>' + (p.high_volume ? 'High-volume rate' : 'Standard rate') + '</span></label><small>' + lastMonth + ' funded last month</small>') + '</td>'
         + '<td>' + (off ? '–' : '<label class="tick"><input type="checkbox" data-ca="ff" data-id="' + esc(p.id) + '"' + (p.fulfillment ? ' checked' : '') + '><span>' + (p.fulfillment ? '50/50 + credit' : 'Off') + '</span></label>') + '</td>'
-        + '<td style="white-space:nowrap">' + (off ? '<button class="btn sm" data-a="restore-partner" data-id="' + esc(p.id) + '">Restore access</button>' : '<button class="btn sm" data-a="resend-partner" data-id="' + esc(p.id) + '">Resend package</button> <button class="btn sm" data-a="remove-partner" data-id="' + esc(p.id) + '" style="color:var(--bad)">Remove access</button>') + '</td></tr>';
+        + '<td style="white-space:nowrap">' + (off ? '<button class="btn sm" data-a="restore-partner" data-id="' + esc(p.id) + '">Restore access</button>' : '<button class="btn sm" data-a="edit-partner" data-id="' + esc(p.id) + '">Edit details</button> <button class="btn sm" data-a="resend-partner" data-id="' + esc(p.id) + '">Resend package</button> <button class="btn sm" data-a="remove-partner" data-id="' + esc(p.id) + '" style="color:var(--bad)">Remove access</button>') + '</td></tr>';
     }
     var active = S.partners.filter(function (p) { return !p.removed_at; }), gone = S.partners.filter(function (p) { return p.removed_at; });
     var head = '<table><thead><tr><th>Partner</th><th>Code</th><th>Contact</th><th class="num">Clients</th><th class="num">Funded</th><th class="num">Commission</th><th>What they do</th><th>High volume</th><th>Fulfillment</th><th>Back office</th></tr></thead><tbody>';
@@ -717,6 +717,14 @@
       + '<p class="err" id="a-err" hidden></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary">Add partner</button></div></form>';
     modal.showModal();
   }
+  function openPartnerEdit(p) {
+    modal.innerHTML = '<form class="dlg" id="f-partner-edit" data-id="' + esc(p.id) + '"><div class="head"><h2>Edit ' + esc((p.first + ' ' + p.last).trim() || 'partner') + '</h2><button type="button" class="btn sm" data-a="close">Close</button></div><div class="fields">'
+      + [['first', 'First name', 'text', 1], ['last', 'Last name', 'text', 0], ['email', 'Email', 'email', 1], ['phone', 'Phone', 'tel', 0]].map(function (x) { return '<div class="field"><label for="pe-' + x[0] + '">' + x[1] + '</label><input id="pe-' + x[0] + '" name="' + x[0] + '" type="' + x[2] + '"' + (x[3] ? ' required' : '') + ' value="' + esc(p[x[0]] || '') + '"></div>'; }).join('')
+      + '<div class="field full"><label for="pe-company">Company</label><input id="pe-company" name="company" value="' + esc(p.company || '') + '"></div></div>'
+      + '<p class="sub">Changing the email also changes what they log in with. Their password stays the same. GHL updates on the next hourly run.</p>'
+      + '<p class="err" id="a-err" hidden></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary">Save</button></div></form>';
+    modal.showModal();
+  }
   function openClient() {
     modal.innerHTML = '<form class="dlg" id="f-client"><div class="head"><h2>Add client</h2><button type="button" class="btn sm" data-a="close">Close</button></div><div class="fields">'
       + [['first', 'First name'], ['last', 'Last name'], ['email', 'Email', 'email'], ['phone', 'Phone', 'tel']].map(function (x) { return '<div class="field"><label for="c-' + x[0] + '">' + x[1] + '</label><input id="c-' + x[0] + '" name="' + x[0] + '" type="' + (x[2] || 'text') + '" required></div>'; }).join('')
@@ -773,6 +781,14 @@
     if (f.id === 'f-login') sb.auth.signInWithPassword({ email: f.email.value.trim().toLowerCase(), password: f.password.value }).then(function (r) { if (r.error) { back(); err('That email and password did not match.'); } else enter(); });
     else if (f.id === 'f-setup') { var em = f.email.value.trim().toLowerCase(); clientApi({ action: 'start', email: em }).then(function () { showCode(em); }).catch(function (x) { back(); err(x.message); }); }
     else if (f.id === 'f-code') { var email = f.getAttribute('data-email'), pw = f.password.value; clientApi({ action: 'verify', email: email, code: f.code.value.trim(), password: pw }).then(function () { return sb.auth.signInWithPassword({ email: email, password: pw }); }).then(function (r) { if (r.error) throw r.error; return enter(); }).catch(function (x) { back(); err(x.message); }); }
+    else if (f.id === 'f-partner-edit') {
+      var ph = f.phone.value.replace(/\D/g, '');
+      if (ph && !(ph.length === 10 || (ph.length === 11 && ph[0] === '1'))) { back(); return aerr('Enter a 10-digit phone number.'); }
+      sb.rpc('team_update_partner', { pid: f.getAttribute('data-id'), p_first: f.first.value.trim(), p_last: f.last.value.trim(), p_email: f.email.value.trim(), p_phone: f.phone.value.trim(), p_company: f.company.value.trim() }).then(function (r) {
+        back(); if (r.error) { var m = r.error.message || ''; return aerr(/email_taken/.test(m) ? 'Another account already uses that email.' : /bad_email/.test(m) ? 'That email does not look right.' : 'That did not save. Please try again.'); }
+        modal.close(); toast('Partner updated'); refresh();
+      });
+    }
     else if (f.id === 'f-app') { back(); saveApp(f); }
     else if (f.id === 'f-product') { back(); saveProduct(f); }
     else if (f.id === 'f-prize') { var mn = Math.max(1, Math.round(+f.min.value) || 10), now = new Date().toISOString(); sb.from('program_settings').upsert([{ key: 'prize_text', value: f.prize.value.trim(), updated_at: now }, { key: 'prize_min_affiliates', value: String(mn), updated_at: now }]).then(function (r) { back(); if (r.error) toast('That did not save.'); else { toast('Prize saved'); refresh(); } }); }
@@ -815,6 +831,7 @@
     else if (a === 'set-winner') { if (!window.confirm('Record ' + partnerName(t.getAttribute('data-code')) + ' as the ' + monthLabel(A.month) + ' winner?')) return; sb.from('program_winners').insert({ month: A.month, partner_code: t.getAttribute('data-code'), prize: S.settings.prize_text || null }).then(function (r) { if (r.error) toast('That did not save.'); else { toast('Winner recorded'); refresh(); } }); }
     else if (a === 'del-winner') { if (!window.confirm('Remove the winner for ' + monthLabel(t.getAttribute('data-m')) + '?')) return; sb.from('program_winners').delete().eq('month', t.getAttribute('data-m')).then(function (r) { if (r.error) toast('That did not save.'); else refresh(); }); }
     else if (a === 'add-partner') openPartner();
+    else if (a === 'edit-partner') { var ep = S.partners.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]; if (ep) openPartnerEdit(ep); }
     else if (a === 'mkt-open') { M.open = M.open === t.getAttribute('data-k') ? '' : t.getAttribute('data-k'); render(); }
     else if (a === 'mkt-plan') { M.busy = 'plan'; render(); mktApi({ action: 'plan' }).then(function (j) { M.plan = j; }, function (x) { toast(x.message); }).then(function () { M.busy = ''; render(); }); }
     else if (a === 'mkt-test-all' || a === 'mkt-test-one') {

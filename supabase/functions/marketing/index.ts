@@ -21,8 +21,8 @@ const DAY = 864e5;
 // Other partners only ever see a first name and last initial.
 const mask = (n: string) => { const p = String(n ?? "").trim().split(/\s+/).filter(Boolean); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : (p[0] ?? "A partner"); };
 
-async function ghl(method: string, path: string, body?: unknown) {
-  const r = await fetch(GHL + path, { method, headers: { Authorization: "Bearer " + TOKEN, Version: "2021-07-28", Accept: "application/json", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+async function ghl(method: string, path: string, body?: unknown, version = "2021-07-28") {
+  const r = await fetch(GHL + path, { method, headers: { Authorization: "Bearer " + TOKEN, Version: version, Accept: "application/json", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const t = await r.text(); let j: any; try { j = JSON.parse(t); } catch { j = { raw: t }; }
   if (!r.ok) throw new Error(`GHL ${r.status}: ${String(j?.message ?? t).slice(0, 200)}`);
   return j;
@@ -260,6 +260,63 @@ async function run(mode: string, dry: boolean) {
   return { ...report, plan };
 }
 
+/* Once a day per partner: ask GHL which of our emails they opened, for the Team Desk's "Last opened" column.
+   Each email's status is cached; only unopened ones from the last 30 days are asked about again. */
+const OPENED = new Set(["opened", "clicked", "replied"]);
+async function syncOpens() {
+  const out = { partners: 0, checked: 0, errors: [] as string[] };
+  const { data: ps } = await db.from("partners").select("id, email, role, removed_at, opens_checked_at").is("removed_at", null);
+  let budget = 300;
+  for (const p of ps ?? []) {
+    if (p.role === "team" || !p.email || days(p.opens_checked_at) < 0.9 || budget <= 0) continue;
+    const email = String(p.email).toLowerCase();
+    try {
+      const { data: l } = await db.from("mkt_log").select("contact_id").in("email", [...new Set([p.email, email])]).not("contact_id", "is", null).order("created_at", { ascending: false }).limit(1);
+      let cid: string | undefined = l?.[0]?.contact_id;
+      if (!cid) { const r = await ghl("POST", "/contacts/search", { locationId: LOC, pageLimit: 1, filters: [{ field: "email", operator: "eq", value: email }] }); cid = r?.contacts?.[0]?.id; }
+      const now = new Date().toISOString();
+      if (!cid) { await db.from("partners").update({ opens_checked_at: now }).eq("id", p.id); continue; }
+      const conv = await ghl("GET", `/conversations/search?locationId=${LOC}&contactId=${cid}`, undefined, "2021-04-15");
+      const ids: { id: string; sent: string; subject: string }[] = [];
+      for (const c of conv?.conversations ?? []) {
+        let last = "";
+        for (let pg = 0; pg < 5; pg++) {
+          const r = await ghl("GET", `/conversations/${c.id}/messages?limit=100${last ? "&lastMessageId=" + last : ""}`, undefined, "2021-04-15");
+          const box = r?.messages ?? {};
+          for (const m of box.messages ?? []) {
+            if (m.messageType !== "TYPE_EMAIL" || m.direction === "inbound") continue;
+            const e = m.meta?.email ?? {};
+            for (const id of e.messageIds ?? [m.id]) ids.push({ id, sent: m.dateAdded, subject: e.subject ?? "" });
+          }
+          if (!box.nextPage || !box.lastMessageId) break;
+          last = box.lastMessageId;
+        }
+      }
+      const { data: have } = await db.from("mkt_email_status").select("message_id, status").eq("email", email);
+      const known = new Map((have ?? []).map((r: any) => [r.message_id, r.status]));
+      const rows: any[] = [];
+      for (const x of ids) {
+        const st = known.get(x.id);
+        if (st !== undefined && (OPENED.has(st) || days(x.sent) > 30)) continue;
+        if (budget-- <= 0) break;
+        try {
+          const r = await ghl("GET", `/conversations/messages/email/${x.id}`, undefined, "2021-04-15");
+          const e = r?.emailMessage ?? r;
+          rows.push({ message_id: x.id, email, subject: e.subject ?? x.subject, status: e.status ?? null, sent_at: e.dateAdded ?? x.sent, updated_at: e.dateUpdated ?? null, checked_at: now });
+          out.checked++;
+        } catch (err) { out.errors.push(`email ${x.id}: ${(err as Error).message}`); }
+      }
+      if (rows.length) await db.from("mkt_email_status").upsert(rows);
+      const { data: all } = await db.from("mkt_email_status").select("status, updated_at").eq("email", email);
+      const opened = (all ?? []).filter((r: any) => OPENED.has(r.status));
+      const lastOpen = opened.reduce((t: string | null, r: any) => (r.updated_at && (!t || r.updated_at > t) ? r.updated_at : t), null);
+      await db.from("partners").update({ emails_sent: (all ?? []).length, emails_opened: opened.length, last_open_at: lastOpen, opens_checked_at: now }).eq("id", p.id);
+      out.partners++;
+    } catch (err) { out.errors.push(`${email}: ${(err as Error).message}`); }
+  }
+  return out;
+}
+
 function preview() {
   const c = sampleCtx();
   const aff = Object.entries(AFF).filter(([key]) => !key.startsWith("pro-")).map(([key, t]) => ({ audience: "affiliate", key, label: t.label, when: t.when, ...t.make({ ...c, company: c.company, amount: c.amount }) }));
@@ -313,7 +370,12 @@ Deno.serve(async (req) => {
   if (action === "run") {
     if (mode === "off") return json({ ok: true, mode, note: "Marketing is off." });
     if (!TOKEN) return json({ ok: false, mode, note: "The GHL token isn't set up yet." });
-    return json({ ok: true, ...(await run(mode, false)) });
+    const result = await run(mode, false);
+    let opens: unknown = null;
+    try { opens = await syncOpens(); } catch (e) { opens = { error: (e as Error).message }; }
+    return json({ ok: true, ...result, opens });
   }
+  // Refresh the email-open counts now, without sending anything.
+  if (action === "opens") { if (!TOKEN) return json({ ok: false, note: "The GHL token isn't set up yet." }); return json({ ok: true, opens: await syncOpens() }); }
   return json({ error: "Bad request" }, 400);
 });

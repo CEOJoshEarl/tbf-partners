@@ -81,12 +81,12 @@ export const AFF: Record<string, { label: string; when: string; make: (c: Ctx) =
       + BTN("Finish setting up my login", LINKS.activate)
       + P(`Your partner code is <b>${esc(c.code)}</b>. Your referral link already works, even before you log in: ${A(refLink(c.code), refLink(c.code))}`), AFF_REASON) }) },
   "activate-2": { label: "Activation reminder", when: "4+ days after the first reminder, still not activated", make: (c) => c.sms
-    ? { channel: "sms", body: `Hi ${c.first}, it's Josh Earl from The Business Funders. Your partner login isn't set up yet. Finish it here (takes 1 minute): ${LINKS.activate}${stop}` }
+    ? { channel: "sms", body: `Hi ${c.first}, it's the Affiliate Partnership Team at The Business Funders. Your partner login isn't set up yet. Finish it here (takes 1 minute): ${LINKS.activate}${stop}` }
     : { channel: "email", subject: "Your partner portal is waiting", body: wrap(P(hi(c)) + P("Quick reminder: your partner login still isn't set up. Once it is, you can see every client you send us, from first call to funded, and what you've earned.") + BTN("Set my password", LINKS.activate), AFF_REASON) } },
 
   // The day they sign up: welcome them, and make sure the partner emails reach their main inbox. Plain characters only, so it stays a normal-length text.
   "welcome-sms": { label: "Sign-up day text: welcome, and find and save our email", when: "The day they sign up, texts only with consent (9am to 9pm their time)", make: (c) => ({ channel: "sms",
-    body: `Hi${c.first ? " " + c.first : ""}, it's Josh Earl from The Business Funders. Welcome to the partner program, and congrats on joining! `
+    body: `Hi${c.first ? " " + c.first : ""}, it's the Affiliate Partnership Team at The Business Funders. Welcome to the partner program, and congrats on joining! `
       + `We just emailed your welcome package from ${PARTNER_EMAIL}. Don't see it? Check Spam, Junk and Promotions, move it to your inbox, and save that address as a contact so you never miss a client update, payout or training.`
       + (c.confirmed ? ` Your portal: ${PORTAL}` : ` Then finish setting up your login (1 minute): ${LINKS.activate}`) + stop }) },
 
@@ -98,7 +98,7 @@ export const AFF: Record<string, { label: string; when: string; make: (c: Ctx) =
       + activateLine(c) + BTN("Add my first lead", LINKS.lead)
       + P(`You earn <b>${range(c)} of our fee</b> on every client you refer who gets funded${c.high ? "" : ` (${c.hvRate}% once you fund 10 or more clients in a month)`}. You never have to sell or explain the products. That's our job.`), AFF_REASON) }) },
   "onb-2": { label: "Day 2 text: your link", when: "Day 2, texts only with consent", make: (c) => ({ channel: "sms",
-    body: `Hi ${c.first}, it's Josh Earl from The Business Funders. Your partner link is ready: ${refLink(c.code)} Send it to one business owner who needs capital. We handle the rest, and you get paid when they fund.${stop}` }) },
+    body: `Hi ${c.first}, it's the Affiliate Partnership Team at The Business Funders. Your partner link is ready: ${refLink(c.code)} Send it to one business owner who needs capital. We handle the rest, and you get paid when they fund.${stop}` }) },
   "onb-3": { label: "Day 3: who to send us", when: "Day 3", make: (c) => ({ channel: "email", subject: "You already know who to send us",
     body: wrap(P(hi(c)) + P("You don't need a list of strangers. Your best referrals are people you already know. Look for a business owner who:")
       + UL(["is hiring, expanding, or opening a second location", "just landed a big contract or order they need to fund", "needs a truck, machine, or new equipment",
@@ -112,7 +112,7 @@ export const AFF: Record<string, { label: string; when: string; make: (c: Ctx) =
       + P(`${c.fulfillment ? "As a fulfillment partner you earn a flat 50%." : c.high ? "You're on the high volume rate." : `You start at ${c.rate}%. Partners who fund 10 or more clients in a month move up to <b>${c.hvRate}%</b>.`} And when a partner you invite gets a client funded, you earn an override of ${c.override}% of our fee too.`)
       + EXAMPLE_NOTE + P("Every client you send shows up in your portal with an estimate as soon as they accept an offer.") + BTN("Send a client", LINKS.lead), AFF_REASON) }) },
   "onb-5": { label: "Day 7 text: who's the last owner who said money was tight?", when: "Day 7, texts only with consent", make: (c) => ({ channel: "sms",
-    body: `${c.first}, quick one: who's the last business owner who told you money was tight? Send them ${refLink(c.code)} and we'll take it from there. - Josh Earl, The Business Funders${stop}` }) },
+    body: `${c.first}, quick one: who's the last business owner who told you money was tight? Send them ${refLink(c.code)} and we'll take it from there. - The Business Funders Affiliate Partnership Team${stop}` }) },
   "onb-6": { label: "Day 8: what happens after you refer", when: "Day 8", make: (c) => ({ channel: "email", subject: "What happens after you send us someone",
     body: wrap(P(hi(c)) + P("Partners tell us the hardest part is worrying about how their client will be treated. Here's exactly what happens:")
       + UL(["We contact your client within one business day.", "We review their business and find the funding that fits. They're never pushed into an offer.",
@@ -129,7 +129,7 @@ export const AFF: Record<string, { label: string; when: string; make: (c: Ctx) =
       + UL(["1 point for every client you send", "5 points for every client who gets funded", "1 bonus point for every $10,000 funded", "3 points for every partner you recruit, once their first client comes in"])
       + P("One referral today puts you on the board. The board resets on the 1st, so everyone starts even.") + prizeLine(c) + BTN("See the leaderboard", LINKS.leaderboard), AFF_REASON) }) },
   "onb-9": { label: "Day 15 text: get on the board", when: "Day 15, texts only with consent", make: (c) => ({ channel: "sms",
-    body: `${c.first}, you're 1 referral away from this month's partner leaderboard. Add a lead in 2 minutes: ${LINKS.lead} - Josh Earl, The Business Funders${stop}` }) },
+    body: `${c.first}, you're 1 referral away from this month's partner leaderboard. Add a lead in 2 minutes: ${LINKS.lead} - The Business Funders Affiliate Partnership Team${stop}` }) },
 
   "first-referral": { label: "Milestone: first referral received", when: "Within 3 days of their first referral", make: (c) => ({ channel: "email", subject: "We got your first referral",
     body: wrap(P(hi(c)) + P(`We received your first referral${c.company ? ", <b>" + esc(c.company) + "</b>" : ""}. Nice work. Here's what happens next:`)
@@ -141,7 +141,7 @@ export const AFF: Record<string, { label: string; when: string; make: (c: Ctx) =
       + P("Here's the thing about funded clients: they know other business owners just like them. A simple \"who else do you know who could use this?\" is the easiest referral you'll ever get.")
       + BTN("See my commission", LINKS.lead), AFF_REASON) }) },
   "first-funded-sms": { label: "Milestone text: first client funded", when: "The next run after the funded email, texts only with consent", make: (c) => ({ channel: "sms",
-    body: `${c.first}, it's Josh Earl from The Business Funders. Great news: your client just got funded. Your commission estimate is in your portal: ${LINKS.lead}${stop}` }) },
+    body: `${c.first}, it's the Affiliate Partnership Team at The Business Funders. Great news: your client just got funded. Your commission estimate is in your portal: ${LINKS.lead}${stop}` }) },
   "payout": { label: "Milestone: commission paid", when: "Within 14 days of the team marking a payout paid", make: (c) => ({ channel: "email", subject: `Your ${money(c.amount)} commission is on its way`,
     body: wrap(P(hi(c)) + P(`We just paid your commission of <b>${money(c.amount)}</b>${c.company ? " for " + esc(c.company) : ""}. Thank you for trusting us with your client.`)
       + P(`Want this to happen more often? Two ways: send another client, or invite a partner. You earn ${c.override}% of our fee on every client your partners get funded, on top of your own.`)
@@ -191,7 +191,7 @@ export const AFF: Record<string, { label: string; when: string; make: (c: Ctx) =
       + P("Reply to this email and tell us. A real person reads it, and we'll help you find your next client.")
       + P(`Your link still works: ${A(refLink(c.code), refLink(c.code))}`), AFF_REASON) }) },
   "wb45": { label: "Win-back: 45 days quiet", when: "45 days quiet (text with consent, otherwise email)", make: (c) => c.sms
-    ? { channel: "sms", body: `Hi ${c.first}, it's Josh Earl from The Business Funders. Anyone in your network need capital this month? Your partner link still works: ${refLink(c.code)}${stop}` }
+    ? { channel: "sms", body: `Hi ${c.first}, it's the Affiliate Partnership Team at The Business Funders. Anyone in your network need capital this month? Your partner link still works: ${refLink(c.code)}${stop}` }
     : { channel: "email", subject: "One question for you", body: wrap(P(hi(c)) + P("Who's one business owner you've talked to this month? If they've mentioned growth, hiring, equipment, or a slow season, they're worth a referral.") + BTN("Add them as a lead", LINKS.lead), AFF_REASON) } },
   "wb60": { label: "Win-back: 60 days quiet", when: "60 days quiet", make: (c) => ({ channel: "email", subject: "Should we keep your partner account active?",
     body: wrap(P(hi(c)) + P("We haven't seen a referral from you in a couple of months. No pressure, and your account isn't going anywhere: your link, your website, and any commissions you've earned stay yours.")

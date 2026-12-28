@@ -34,7 +34,7 @@ async function setting(key: string) { const { data } = await db.from("program_se
 const BEHIND: Record<string, number> = { AL: 1, AR: 1, IL: 1, IA: 1, KS: 1, LA: 1, MN: 1, MS: 1, MO: 1, NE: 1, ND: 1, OK: 1, SD: 1, TN: 1, TX: 1, WI: 1,
   AZ: 2, CO: 2, ID: 2, MT: 2, NM: 2, UT: 2, WY: 2, CA: 3, NV: 3, OR: 3, WA: 3, AK: 4, HI: 5 };
 const localHour = (state: string, etHour: number) => (etHour - (BEHIND[String(state ?? "").toUpperCase()] ?? 0) + 24) % 24;
-/* Eastern time: messages go out Monday to Saturday, 10am to 6pm. */
+/* Eastern time: messages go out every day, 10am to 6pm. */
 function eastern(d = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false, weekday: "short" }).formatToParts(d).map((x) => [x.type, x.value]));
   return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, dow: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday) };
@@ -205,7 +205,7 @@ async function blocked(contactId: string, channel: "email" | "sms") {
 
 async function run(mode: string, dry: boolean) {
   const X = await context(), E = X.E;
-  const inWindow = E.dow >= 1 && E.dow <= 6 && E.h >= 10 && E.h < 18;
+  const inWindow = E.h >= 10 && E.h < 18; // every day of the week, 10am to 6pm Eastern
   const affSent = await sentMap("affiliate"), recSent = await sentMap("recruit");
   const plan: { audience: string; who: string; email: string; step: string; channel: string; subject?: string }[] = [];
   const report = { synced: 0, enrolled: 0, sent: 0, failed: 0, skipped: 0, inWindow, mode, errors: [] as string[] };

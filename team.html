@@ -671,7 +671,7 @@
   function adminMarketing() {
     if (!M.status && !M.loading) mktLoad();
     var mode = S.settings.mkt_mode || 'off', test = S.settings.mkt_test_contact || '', st = M.status;
-    var modes = [['off', 'Off', 'Nothing syncs or sends.'], ['sync', 'Sync only', 'Updates tags, stage, points and rank on each affiliate\'s GHL contact, and picks up tagged recruits. Sends nothing.'], ['live', 'Live', 'Syncs, and sends what is due: Monday to Saturday, 10am to 6pm Eastern, at most one message a day per person (milestones can add one).']];
+    var modes = [['off', 'Off', 'Nothing syncs or sends.'], ['sync', 'Sync only', 'Updates tags, stage, points and rank on each affiliate\'s GHL contact, and picks up tagged recruits. Sends nothing.'], ['live', 'Live', 'Syncs, and sends what is due: every day, 10am to 6pm Eastern, at most one message a day per person (milestones can add one).']];
     var tokenLine = !st ? '<span class="pill mute">Checking…</span>' : st.token ? '<span class="pill good">GHL connected</span>' : '<span class="pill bad">GHL token not added yet</span>';
     var setup = '<section class="card"><div class="head"><h2>Marketing</h2>' + tokenLine + '</div>'
       + '<p class="sub">Every hour the portal checks each affiliate and tagged recruit and sends the next message that is due, from your GHL account, so replies land in GHL Conversations. Anyone on Do Not Disturb in GHL is skipped. Texts only go to affiliates who agreed to texts when they signed up, and to recruits who are not on DND.</p>'
@@ -689,7 +689,7 @@
     var plan = '<section class="card"><div class="head"><h2>What sends next</h2><button class="btn sm" data-a="mkt-plan"' + (M.busy ? ' disabled' : '') + '>' + (M.busy === 'plan' ? 'Checking…' : 'Check now') + '</button></div>'
       + (!M.plan ? '<p class="sub">Shows who is due which message right now, without sending anything.</p>' : !M.plan.plan.length ? '<p class="empty">Nothing is due right now.</p>'
         : M.plan.plan.map(function (p) { return '<div class="q"><span><b>' + esc(p.who) + '</b><small>' + esc(p.audience === 'affiliate' ? 'Affiliate' : 'Recruit') + ' · ' + esc(stepLabel(p.step)) + '</small></span><span class="pill' + (p.channel === 'sms' ? ' warn' : '') + '">' + (p.channel === 'sms' ? 'Text' : 'Email') + '</span></div>'; }).join('')
-          + (mode !== 'live' ? '<p class="sub">Marketing is not live, so none of these will send.</p>' : M.plan.inWindow ? '' : '<p class="sub">Outside sending hours. These go out from 10am Eastern, Monday to Saturday.</p>'))
+          + (mode !== 'live' ? '<p class="sub">Marketing is not live, so none of these will send.</p>' : M.plan.inWindow ? '' : '<p class="sub">Outside sending hours. These go out from 10am Eastern, any day of the week.</p>'))
       + '</section>';
     var groups = {}; (M.preview || []).forEach(function (m) { (groups[m.audience] = groups[m.audience] || []).push(m); });
     var msgs = '<section class="card"><div class="head"><h2>Messages</h2><button class="btn sm" data-a="mkt-test-all"' + (M.busy || !st || !st.token || !test ? ' disabled' : '') + '>' + (M.busy === 'all' ? 'Sending…' : 'Send all as tests') + '</button></div>' + (M.progress ? '<p class="pill warn">' + esc(M.progress) + '</p>' : '')

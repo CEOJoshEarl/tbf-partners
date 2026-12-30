@@ -10,6 +10,24 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 function same(a: string, b: string) { if (a.length !== b.length) return false; let d = 0; for (let k = 0; k < a.length; k++) d |= a.charCodeAt(k) ^ b.charCodeAt(k); return d === 0; }
 const str = (v: unknown, max = 300) => String(v ?? "").trim().slice(0, max);
 const BUCKET = "readiness";
+const GHL_TOKEN = Deno.env.get("GHL_TOKEN") ?? "", GHL = "https://services.leadconnectorhq.com", LOC = "DcXn1H0ccRxDbSm6mqRC";
+async function ghl(method: string, path: string, body?: unknown) {
+  const r = await fetch(GHL + path, { method, headers: { Authorization: "Bearer " + GHL_TOKEN, Version: "2021-07-28", Accept: "application/json", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const t = await r.text(); let j: any; try { j = JSON.parse(t); } catch { j = { raw: t }; }
+  if (!r.ok) throw new Error(`GHL ${r.status}: ${String(j?.message ?? t).slice(0, 200)}`);
+  return j;
+}
+// Adding a tag sets off the free GHL "Contact Tag" workflow that texts the team. The workflow removes the tag again.
+async function tagContact(email: string, contactId: string | null, tag: string) {
+  if (!GHL_TOKEN) return false;
+  try {
+    let cid = contactId;
+    if (!cid) { const r = await ghl("POST", "/contacts/search", { locationId: LOC, pageLimit: 1, filters: [{ field: "email", operator: "eq", value: email }] }); cid = r?.contacts?.[0]?.id ?? null; }
+    if (!cid) return false;
+    await ghl("POST", `/contacts/${cid}/tags`, { tags: [tag] });
+    return true;
+  } catch { return false; }
+}
 
 // Never keep passwords (the MyFreeScoreNow login stays in GHL only).
 function scrub(v: unknown, depth = 0): unknown {
@@ -52,6 +70,14 @@ async function intake(i: Record<string, unknown>) {
     const { data } = await db.from("partners").select("code").eq("code", code).is("removed_at", null).maybeSingle();
     if (data) { partner = data.code; break; }
   }
+  // No code? Match the "Who referred you?" answer to a partner's name or company (only when exactly one partner fits).
+  const referred = find(/referr?ed|who.*refer/i);
+  if (!partner && referred && referred.length >= 3) {
+    const q = referred.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+    const { data: ps } = await db.from("partners").select("code, first, last, company").is("removed_at", null).neq("role", "team");
+    const hits = (ps ?? []).filter((p) => { const n = `${p.first ?? ""} ${p.last ?? ""}`.toLowerCase().trim(), c = String(p.company ?? "").toLowerCase().trim(); return (n.length > 3 && (q === n || q.includes(n))) || (c.length > 3 && (q === c || q.includes(c))); });
+    if (hits.length === 1) partner = hits[0].code;
+  }
   const { data: prior } = await db.from("deals").select("*").ilike("email", email).order("created_at", { ascending: false }).limit(1).maybeSingle();
   let deal = prior && prior.stage >= 1 && prior.stage < 10 ? prior : null;
   const now = new Date().toISOString();
@@ -78,7 +104,8 @@ async function intake(i: Record<string, unknown>) {
   const { data: open } = await db.from("readiness_reports").select("id, status").eq("deal_id", deal.id).in("status", ["needs_report", "queued", "failed"]).limit(1).maybeSingle();
   if (open) await db.from("readiness_reports").update({ application_id: app.id, status: open.status === "queued" ? "queued" : status, error: null }).eq("id", open.id);
   else await db.from("readiness_reports").insert({ deal_id: deal.id, application_id: app.id, status });
-  return json({ ok: true, deal: deal.id, application: app.id, status });
+  if (status === "needs_report") await tagContact(email, contactId || null, "report-needs-credit-report");
+  return json({ ok: true, deal: deal.id, application: app.id, status, partner: deal.partner_code ?? null });
 }
 
 async function signed(path: string | null, secs = 60 * 60 * 24 * 7) {
@@ -126,7 +153,13 @@ async function claude(i: Record<string, unknown>) {
     for (const k of ["verdict", "team_summary", "affiliate_summary", "client_email_subject", "client_email_body", "plan_url"]) if (i[k] !== undefined) up[k] = str(i[k], 6000);
     if (pdf_path) up.pdf_path = pdf_path;
     await db.from("readiness_reports").update(up).eq("id", id);
-    return json({ ok: true, pdf_path });
+    const { data: info } = await db.from("readiness_reports").select("deal_id, application_id").eq("id", id).maybeSingle();
+    const [{ data: dd }, { data: aa }] = await Promise.all([
+      db.from("deals").select("email").eq("id", info?.deal_id ?? 0).maybeSingle(),
+      db.from("loan_applications").select("ghl_contact_id").eq("id", info?.application_id ?? 0).maybeSingle(),
+    ]);
+    const tagged = dd?.email ? await tagContact(dd.email, aa?.ghl_contact_id ?? null, "report-ready-for-review") : false;
+    return json({ ok: true, pdf_path, tagged });
   }
   if (action === "fail") {
     await db.from("readiness_reports").update({ status: "failed", error: str(i.error, 1000) }).eq("id", id);

@@ -1,0 +1,38 @@
+{
+  "name": "Jordan Sample",
+  "date": "January 5, 2027",
+  "basis_lines": ["Based on your 3-bureau credit report from January 2, 2027 and your application from January 4, 2027"],
+  "kpis": [
+    {"big": "712", "small": "Your middle score. Lenders want 700+."},
+    {"big": "7 of 10", "small": "Your Funding Readiness Score today"},
+    {"big": "Fix first", "small": "Our verdict: two quick fixes, then we apply. We check again March 1, 2027"}
+  ],
+  "short_version": "Your credit is in good shape, with on-time payments and strong scores. Two things hold you back right now: your cards are too full, and you have a lot of recent credit checks. Fix those and you can expect a strong first round.",
+  "scores": [["Equifax", 712], ["Experian", 705], ["TransUnion", 698]],
+  "score_note": "These scores come from your credit report. Most lenders use FICO scores, which can be a little different.",
+  "strengths": ["<b>No late payments</b> in the last 2 years.", "<b>7 open accounts</b> in your own name."],
+  "issues": [
+    {"see": "<b>Your cards are 45% used.</b>", "why": "Lenders want under 10% overall. <b>This is the first thing we fix.</b>", "highlight": true},
+    {"see": "<b>5 credit checks on Experian</b> in the last year.", "why": "Too many checks make lenders careful. We plan around this bureau."}
+  ],
+  "callout": "<b>Good news.</b> Both of these can be fixed in about 30 to 60 days.",
+  "readiness": {"score": 7, "items": [
+    {"want": "Scores of 700+ on all 3 bureaus", "where": "698 to 712", "met": false},
+    {"want": "6 or more open accounts in your own name", "where": "7 open accounts", "met": true},
+    {"want": "No late payments in the last 2 years", "where": "None", "met": true},
+    {"want": "No collections, charge-offs or repossessions", "where": "None", "met": true},
+    {"want": "Every card under 30%, and all cards together under 10%", "where": "45% overall", "met": false},
+    {"want": "At least one card with a $10,000 limit", "where": "$12,000 limit", "met": true},
+    {"want": "2 or fewer credit checks per bureau in the last 12 months", "where": "5 on Experian", "met": false},
+    {"want": "Accounts that average 2 or more years old", "where": "6 years", "met": true},
+    {"want": "One name, address and job on every bureau", "where": "Clean", "met": true},
+    {"want": "Few new accounts lately", "where": "1 in 6 months", "met": true}
+  ]},
+  "round": {"kicker": "YOUR FIRST ROUND", "heading": "What round 1 looks like", "title": "Round 1", "rows": [["Lenders", "About 5 lenders, all on the same day"], ["Credit bureaus", "Mostly Equifax and TransUnion"], ["Estimate", "About $40,000 to $70,000"]]},
+  "round_callout": "<b>What we aim for:</b> new lenders usually match your best current limits. No approval is guaranteed.",
+  "plan": [
+    {"title": "This week", "dates": "Jan 5 to Jan 12", "bullets": ["<b>Do not apply</b> for anything on your own.", "Pay your cards down below 10% before they close."]},
+    {"title": "Weeks 2 to 4", "dates": "January 2027", "bullets": ["We check offers for you first, with no effect on your score."]}
+  ],
+  "still_need": ["The front and back of your driver's license."]
+}

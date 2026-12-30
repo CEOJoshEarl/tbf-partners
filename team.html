@@ -176,7 +176,7 @@
       S.products = x[6].data || []; S.productPartners = x[7].data || []; S.winners = x[9].data || [];
       S.settings = {}; (x[8].data || []).forEach(function (r) { S.settings[r.key] = r.value; });
       S.board = {};
-    }).then(loadCredit);
+    }).then(loadCredit).then(loadReports);
   }
   function enter() {
     return sb.auth.getUser().then(function (u) {
@@ -285,14 +285,82 @@
     else if (k === 'msg') { sb.rpc('credit_send_message', { p_client: cid, p_text: f.text.value, p_internal: f.internal.checked }).then(function (r) { crSaved(r, f.internal.checked ? 'Note saved' : 'Sent to the partner'); }); }
   }, true);
 
+
+  /* ---------- Funding Readiness Reports ---------- */
+  // Claude builds a report for each loan application. The team approves it here, then it goes to the client
+  // and a summary goes to the referring partner within the hour.
+  S.reports = [];
+  var RP_ST = { needs_report: ['Needs credit report', 'warn'], queued: ['Being built', ''], building: ['Being built', ''], ready: ['Ready for review', 'warn'], changes: ['Being fixed', ''], approved: ['Approved: sends within the hour', 'good'], sent: ['Sent', 'good'], failed: ['Could not build', 'bad'], skipped: ['Skipped', 'mute'] };
+  function loadReports() {
+    return sb.from('readiness_reports').select('*').order('created_at', { ascending: false }).limit(300)
+      .then(function (r) { S.reports = r.error ? [] : (r.data || []); });
+  }
+  function rpDeal(r) { return S.deals.filter(function (d) { return d.id === r.deal_id; })[0] || {}; }
+  function rpWaiting() { return S.reports.filter(function (r) { return r.status === 'ready' || r.status === 'needs_report' || r.status === 'failed'; }).length; }
+  function rpCard(r) {
+    var d = rpDeal(r), p = partnerOf(d.partner_code), st = RP_ST[r.status] || [r.status, ''];
+    var off = p && p.report_summaries_off;
+    var head = '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><h2 style="margin:0"><a href="#deal/' + d.id + '">' + esc(dealName(d)) + '</a></h2><p class="sub" style="margin:2px 0 0">'
+      + esc(((d.first || '') + ' ' + (d.last || '')).trim()) + ' · ' + esc(d.email || '') + ' · Partner: ' + esc(partnerName(d.partner_code)) + ' · Applied ' + date(r.created_at) + '</p></div>'
+      + '<div style="display:flex;gap:6px;align-items:center">' + (r.score != null ? '<span class="pill">' + r.score + ' of 10</span>' : '') + (r.verdict ? '<span class="pill">' + esc(r.verdict) + '</span>' : '') + '<span class="pill ' + st[1] + '">' + st[0] + '</span></div></div>';
+    var body = '';
+    if (r.status === 'needs_report') body += '<p style="margin:0">No credit report came with the application. If they chose MyFreeScoreNow, pull their report with the login on their GHL contact, then upload it here. The report gets built within the hour.</p>'
+      + '<label class="btn sm" style="align-self:flex-start;cursor:pointer">Upload credit report<input type="file" accept=".pdf,.png,.jpg,.jpeg,.html,.htm" data-rp-up="' + r.id + '" data-deal="' + r.deal_id + '" hidden></label>';
+    if (r.status === 'failed') body += '<p class="err" style="margin:0">' + esc(r.error || 'The report could not be built.') + '</p><label class="btn sm" style="align-self:flex-start;cursor:pointer">Upload a different credit report<input type="file" accept=".pdf,.png,.jpg,.jpeg,.html,.htm" data-rp-up="' + r.id + '" data-deal="' + r.deal_id + '" hidden></label>';
+    if (r.team_summary) body += '<div><h3 style="margin:0 0 4px">Summary for the team</h3><p style="margin:0;white-space:pre-wrap">' + esc(r.team_summary) + '</p></div>';
+    var links = [];
+    if (r.pdf_path) links.push('<button class="btn sm" data-rp="pdf" data-path="' + esc(r.pdf_path) + '">Open client report (PDF)</button>');
+    if (r.plan_url) links.push('<a class="btn sm" href="' + esc(r.plan_url) + '" target="_blank" rel="noopener">Open funding plan and sequence</a>');
+    if (links.length) body += '<div style="display:flex;gap:8px;flex-wrap:wrap">' + links.join('') + '</div>';
+    if (r.client_email_body) body += '<details><summary><b>Email to the client</b> (from The Client Success Team, report attached)</summary><p style="margin:8px 0 0"><b>' + esc(r.client_email_subject || '') + '</b></p><p style="margin:4px 0 0;white-space:pre-wrap">' + esc(r.client_email_body) + '</p></details>';
+    if (r.affiliate_summary) body += '<details><summary><b>Summary to the partner</b>' + (!p ? ' (no partner on this file, so none is sent)' : off ? ' (this partner turned summaries off, so none is sent)' : ' (' + esc(partnerName(d.partner_code)) + ')') + '</summary><p style="margin:8px 0 0;white-space:pre-wrap">' + esc(r.affiliate_summary) + '</p></details>';
+    if (r.review_note) body += '<p class="sub" style="margin:0"><b>Team note:</b> ' + esc(r.review_note) + (r.reviewed_by ? ' · ' + esc(r.reviewed_by) : '') + '</p>';
+    if (r.status === 'ready') body += '<form data-rpf="review" data-id="' + r.id + '" style="display:flex;flex-direction:column;gap:8px"><div class="field"><label for="rpn-' + r.id + '">What should change? (only for Needs changes)</label><textarea id="rpn-' + r.id + '" name="note" rows="2" maxlength="2000" placeholder="Example: his business started in 2022, not 2026."></textarea></div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" name="act" value="approve">Approve and send</button><button class="btn" name="act" value="changes">Needs changes</button><button class="btn" name="act" value="skip" style="margin-left:auto">Don\'t send</button></div></form>';
+    if (r.sent_at) body += '<p class="sub" style="margin:0">Sent to the client ' + date(r.sent_at) + (r.affiliate_sent_at ? ' · Partner summary sent ' + date(r.affiliate_sent_at) : '') + '</p>';
+    return '<section class="card">' + head + body + '</section>';
+  }
+  function reportsPage() {
+    var groups = [['Ready for review', ['ready']], ['Needs a credit report or a fix', ['needs_report', 'failed']], ['Being built', ['queued', 'building', 'changes']], ['Approved, sending within the hour', ['approved']], ['Sent', ['sent']], ['Not sent', ['skipped']]];
+    var out = groups.map(function (g) {
+      var rows = S.reports.filter(function (r) { return g[1].indexOf(r.status) > -1; });
+      if (!rows.length && g[1][0] !== 'ready') return '';
+      if (g[1][0] === 'sent' || g[1][0] === 'skipped') rows = rows.slice(0, 20);
+      return '<h2 style="margin:22px 0 10px">' + g[0] + (rows.length ? ' <span class="pill mute">' + rows.length + '</span>' : '') + '</h2>' + (rows.length ? rows.map(rpCard).join('<div style="height:12px"></div>') : '<p class="empty">Nothing waiting. New reports show up here within about an hour of an application.</p>');
+    }).join('');
+    return '<div class="head"><div><h1>Readiness reports</h1><p class="sub">Claude builds a Funding Readiness Report and a funding plan for every loan application. Approve each one before it goes to the client. The referring partner gets a summary unless they turned it off.</p></div></div>' + out;
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-rp]'); if (!t) return;
+    if (t.getAttribute('data-rp') === 'pdf') sb.storage.from('readiness').createSignedUrl(t.getAttribute('data-path'), 300).then(function (r) { if (r.error) toast('Could not open that file.'); else window.open(r.data.signedUrl, '_blank', 'noopener'); });
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t.hasAttribute('data-rp-up') || !t.files || !t.files[0]) return;
+    var f = t.files[0], id = +t.getAttribute('data-rp-up'), path = t.getAttribute('data-deal') + '/credit-report-' + Date.now() + '-' + f.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-60);
+    toast('Uploading…');
+    sb.storage.from('readiness').upload(path, f).then(function (r) { if (r.error) throw r.error; return sb.rpc('team_report_file', { p_id: id, p_path: path }); })
+      .then(function (r) { if (r.error) throw r.error; toast('Uploaded. The report gets built within the hour.'); return loadReports().then(render); }, function () { toast('That upload did not go through.'); });
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target; if (f.getAttribute('data-rpf') !== 'review') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var act = (e.submitter && e.submitter.value) || 'approve', note = f.note.value.trim();
+    if (act === 'changes' && !note) { f.note.focus(); toast('Write what should change first.'); return; }
+    sb.rpc('team_review_report', { p_id: +f.getAttribute('data-id'), p_action: act, p_note: note || null }).then(function (r) {
+      if (r.error) { toast('That did not save.'); return; }
+      toast(act === 'approve' ? 'Approved. It goes out within the hour.' : act === 'changes' ? 'Sent back. The fixed report comes back here within the hour.' : 'Marked as not sent.');
+      loadReports().then(render);
+    });
+  }, true);
+
   /* ---------- Pages ---------- */
   function route() { var h = (location.hash || '#today').slice(1).split('/'); return { page: h[0] || 'today', id: h[1] }; }
   function render() {
     var r = route(), late = feeItems().filter(function (f) { return f.late; }).length, owed = owedItems().length;
-    var nav = [['today', 'Today', late], ['deals', 'Clients', 0], ['credit', 'Credit repair', S.credit.filter(function (c) { return !!crFlags(c); }).length], ['partners', 'Partners', 0], ['payouts', 'Payouts', owed], ['news', 'Partner news', 0], ['admin', 'Admin', 0]];
+    var nav = [['today', 'Today', late], ['deals', 'Clients', 0], ['credit', 'Credit repair', S.credit.filter(function (c) { return !!crFlags(c); }).length], ['reports', 'Reports', rpWaiting()], ['partners', 'Partners', 0], ['payouts', 'Payouts', owed], ['news', 'Partner news', 0], ['admin', 'Admin', 0]];
     var on = r.page === 'deal' ? 'deals' : r.page;
     var scroll = window.scrollY;
-    var body = r.page === 'credit' ? (r.id ? creditFilePage(r.id) : creditPage()) : r.page === 'deal' ? dealPage(r.id) : r.page === 'deals' ? dealsPage() : r.page === 'partners' ? partnersPage() : r.page === 'payouts' ? payoutsPage() : r.page === 'news' ? newsPage() : r.page === 'admin' ? adminPage(r.id) : todayPage();
+    var body = r.page === 'reports' ? reportsPage() : r.page === 'credit' ? (r.id ? creditFilePage(r.id) : creditPage()) : r.page === 'deal' ? dealPage(r.id) : r.page === 'deals' ? dealsPage() : r.page === 'partners' ? partnersPage() : r.page === 'payouts' ? payoutsPage() : r.page === 'news' ? newsPage() : r.page === 'admin' ? adminPage(r.id) : todayPage();
     root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand">The Business Funders<small>Team Desk</small></div><nav class="nav" aria-label="Team">' + nav.map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '"' + (on === n[0] ? ' aria-current="page"' : '') + '>' + n[1] + (n[2] ? '<em>' + n[2] + '</em>' : '') + '</a>'; }).join('') + '</nav>'
       + '<div class="rail-foot"><span>' + esc(S.me.email) + '</span><button class="link" id="logout">Log out</button></div></aside><main><div class="wrap">' + body + '</div></main></div>';
     window.scrollTo(0, scroll);
